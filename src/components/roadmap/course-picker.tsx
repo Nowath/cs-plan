@@ -77,7 +77,9 @@ export function CoursePicker({
       </div>
       {search.data && !search.stale && search.data.term && search.data.term !== search.data.requested && (
         <p className="text-sm text-muted-foreground">
-          CuGetReg ยังไม่มีรายวิชาของ {search.data.requested} จึงแสดงวิชาที่เปิดใน {search.data.term} แทน
+          {search.data.reason === "notFound"
+            ? `ไม่พบใน ${search.data.requested} (CuGetReg อาจยังประกาศไม่ครบ) จึงแสดงวิชาที่เคยเปิดใน ${search.data.term} แทน`
+            : `CuGetReg ยังไม่มีรายวิชาของ ${search.data.requested} จึงแสดงวิชาที่เปิดใน ${search.data.term} แทน`}
         </p>
       )}
       <Results search={search} info={info} usedCodes={usedCodes} saving={saving} onPick={onPick} />

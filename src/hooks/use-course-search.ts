@@ -11,6 +11,8 @@ type Result = {
   requested: string;
   /** เทอมที่ค้นจริง (อาจถอยไปปีก่อนถ้าเทอมที่ขอยังไม่มีข้อมูล) · null = ไม่มีข้อมูลเลย */
   term: string | null;
+  /** ทำไมเทอมที่ค้นจริงไม่ตรงกับที่ขอ: missing = เทอมนั้นยังไม่มีข้อมูล · notFound = มีข้อมูลแต่ไม่มีวิชาที่ค้น */
+  reason: "missing" | "notFound" | null;
   courses: CourseHit[];
   hasMore: boolean;
 };
@@ -57,7 +59,8 @@ export function useCourseSearch(params: SearchParams, enabled: boolean) {
     moreAbort.current = ac;
     setMoreLoading(true);
     try {
-      const r = await fetchPage(params, data.courses.length, ac.signal);
+      // หน้าถัดไปต้องค้นเทอมเดียวกับหน้าแรก (อาจถอยไปปีก่อนเพราะเทอมที่ขอไม่มีวิชาที่ค้น)
+      const r = await fetchPage({ ...params, term: data.term ?? params.term }, data.courses.length, ac.signal);
       setData((prev) =>
         prev && prev.key === key ? { ...prev, courses: [...prev.courses, ...r.courses], hasMore: r.hasMore } : prev,
       );
