@@ -9,6 +9,7 @@ import { TEMPLATES } from "@/data";
 import { emptyDoc } from "@/lib/plan/doc";
 import { readPlanFile } from "@/lib/plan/file";
 import { savePlan } from "@/lib/plan/store";
+import { currentAcademicYear } from "@/lib/plan/terms";
 import { TemplateFields } from "./template-fields";
 
 // หน้าแรกของคนที่ยังไม่มีแผนในเบราว์เซอร์นี้: เลือกแผนการเรียน หรือนำเข้าไฟล์สำรอง
@@ -17,7 +18,8 @@ export function Onboarding() {
   const first = TEMPLATES[0];
   const [choice, setChoice] = useState({
     curriculumId: first.curriculum.id,
-    entryYear: first.entryYears.at(-2) ?? first.entryYears[0],
+    // ค่าเริ่มต้น = คนที่ตอนนี้อยู่ปี 1 (ปีการศึกษาปัจจุบัน) ถ้าอยู่ในรายการ — ตัวเลือกบอก "ตอนนี้ปี N" ให้เปลี่ยนเองได้
+    entryYear: first.entryYears.includes(currentAcademicYear()) ? currentAcademicYear() : first.entryYears.at(-1)!,
   });
   const fileRef = useRef<HTMLInputElement>(null);
 

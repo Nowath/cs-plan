@@ -106,6 +106,34 @@ export function switchTemplate(doc: PlanDoc, next: Curriculum): { doc: PlanDoc; 
   };
 }
 
+/**
+ * เปลี่ยนปีที่เข้า · moveRecords = เลื่อนปีการศึกษาของทุก record ตามไปด้วย (กล่องอยู่ชั้นปี/เทอมเดิมในผัง)
+ * ใช้ตอนตั้งปีที่เข้าผิดมาตั้งแต่แรกแล้วกรอกผ่านผัง: record ถูกบันทึกเป็นปีการศึกษาที่คิดจากปีที่เข้าผิด จึงผิดเท่ากันทุกตัว
+ * ไม่เลื่อน = record คงปีการศึกษาจริง (เช่นนำเข้าจากใบเกรด) กล่องจะย้ายคอลัมน์ตามสูตรชั้นปีแทน
+ */
+export function changeEntryYear(doc: PlanDoc, entryYear: number, moveRecords: boolean): PlanDoc {
+  const delta = entryYear - doc.base.entryYear;
+  if (!delta) return doc;
+  if (!moveRecords) return touch(doc, { base: { ...doc.base, entryYear } });
+  const shift = (t: AcademicTerm): AcademicTerm => {
+    const [y, sem] = t.split("/");
+    return `${Number(y) + delta}/${sem}` as AcademicTerm;
+  };
+  const status = Object.fromEntries(Object.entries(doc.edits.status).map(([id, e]) => [id, { ...e, term: shift(e.term) }]));
+  const sections = doc.edits.sections
+    ? Object.fromEntries(
+        Object.entries(doc.edits.sections).map(([key, no]) => {
+          const [term, code] = key.split("|");
+          return [sectionKey(shift(term as AcademicTerm), code), no];
+        }),
+      )
+    : undefined;
+  return touch(doc, {
+    base: { ...doc.base, entryYear, enrollments: doc.base.enrollments.map((e) => ({ ...e, term: shift(e.term) })) },
+    edits: { ...doc.edits, status, ...(sections && { sections }) },
+  });
+}
+
 /** key ของตอนเรียนที่เลือก: วิชาเดียวกันลงซ้ำในเทอมเดียวไม่ได้ เทอม+รหัสจึงไม่ซ้ำ */
 export const sectionKey = (term: AcademicTerm, code: string) => `${term}|${code}`;
 

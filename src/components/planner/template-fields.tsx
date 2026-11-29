@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TEMPLATES, templateFor } from "@/data";
+import { yearNow } from "@/lib/plan/terms";
 
 // ช่องเลือกแผนการเรียน + ปีที่เข้าเรียน ใช้ร่วมกันทั้งตอนเริ่มแผนครั้งแรกและตอนเปลี่ยนแผน
 
@@ -17,7 +18,14 @@ export function TemplateFields({
   onChange: (next: { curriculumId: string; entryYear: number }) => void;
 }) {
   const years = templateFor(curriculumId)?.entryYears ?? [];
-  const yearItems = Object.fromEntries(years.map((y) => [String(y), `${y} (รหัส ${String(y).slice(-2)})`]));
+  // บอกชั้นปีตอนนี้คู่กับปีที่เข้า — คนจำ "ตอนนี้ปี 2" ได้แม่นกว่าปีการศึกษาที่เข้า (เคยเลือกผิดไป 1 ปีจนปีในผังเลื่อนทั้งแผน)
+  const yearItems = Object.fromEntries(
+    years.map((y) => {
+      const n = yearNow(y);
+      const now = n >= 1 && n <= 4 ? ` · ตอนนี้ปี ${n}` : n > 4 ? " · เกิน 4 ปีแล้ว" : " · ยังไม่เข้า";
+      return [String(y), `${y} (รหัส ${String(y).slice(-2)}${now})`];
+    }),
+  );
 
   return (
     <div className="grid gap-5">
@@ -57,7 +65,7 @@ export function TemplateFields({
           value={String(entryYear)}
           onValueChange={(v) => v && onChange({ curriculumId, entryYear: Number(v) })}
         >
-          <SelectTrigger id="entry-year" className="w-full sm:w-56">
+          <SelectTrigger id="entry-year" className="w-full sm:w-72">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

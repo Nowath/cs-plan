@@ -14,6 +14,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogBody,
@@ -24,7 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { curriculumFor } from "@/data";
-import { switchTemplate } from "@/lib/plan/doc";
+import { changeEntryYear, switchTemplate } from "@/lib/plan/doc";
 import { exportPlanFile, readPlanFile } from "@/lib/plan/file";
 import { savePlan } from "@/lib/plan/store";
 import type { PlanDoc } from "@/types/plan";
@@ -162,6 +164,8 @@ function PlanSettings({ doc, onDone, onReset }: { doc: PlanDoc; onDone: () => vo
   const [choice, setChoice] = useState({ curriculumId: doc.base.curriculumId, entryYear: doc.base.entryYear });
   const changedYear = choice.entryYear !== doc.base.entryYear;
   const hasHistory = doc.base.enrollments.length > 0 || Object.keys(doc.edits.status).length > 0;
+  // ค่าเริ่มต้นเลื่อนตาม: เหตุที่คนมาแก้ปีที่เข้าส่วนใหญ่คือเลือกผิดตอนเริ่ม แล้วกรอกผ่านผังไปแล้ว (กล่องควรอยู่ที่เดิม)
+  const [moveRecords, setMoveRecords] = useState(true);
 
   const apply = () => {
     let next = doc;
@@ -169,7 +173,7 @@ function PlanSettings({ doc, onDone, onReset }: { doc: PlanDoc; onDone: () => vo
     if (choice.curriculumId !== doc.base.curriculumId) {
       ({ doc: next, dropped } = switchTemplate(doc, curriculumFor(choice.curriculumId)));
     }
-    if (changedYear) next = { ...next, base: { ...next.base, entryYear: choice.entryYear } };
+    if (changedYear) next = changeEntryYear(next, choice.entryYear, moveRecords);
     savePlan({ ...next, updatedAt: new Date().toISOString() });
     toast.success(dropped ? `เปลี่ยนแผนแล้ว (${dropped} รายการไม่มีช่องในแผนใหม่ แต่ยังนับ GPA)` : "บันทึกแล้ว");
     onDone();
@@ -185,9 +189,17 @@ function PlanSettings({ doc, onDone, onReset }: { doc: PlanDoc; onDone: () => vo
       <DialogBody className="grid gap-4">
         <TemplateFields curriculumId={choice.curriculumId} entryYear={choice.entryYear} onChange={setChoice} />
         {changedYear && hasHistory && (
-          <p className="text-sm text-warn">
-            เปลี่ยนปีที่เข้าแล้ววิชาที่ลงไว้จะย้ายคอลัมน์ตาม เพราะชั้นปีคิดจากปีการศึกษา − ปีที่เข้า + 1
-          </p>
+          <div className="flex items-start gap-3 rounded-xl border p-3">
+            <Switch id="move-records" checked={moveRecords} onCheckedChange={setMoveRecords} className="mt-0.5" />
+            <Label htmlFor="move-records" className="grid gap-1 leading-snug font-normal">
+              <span className="font-medium">เลื่อนปีของวิชาที่ลงไว้ตามด้วย</span>
+              <span className="text-sm text-muted-foreground">
+                {moveRecords
+                  ? "วิชาที่กรอกไว้อยู่ชั้นปีและเทอมเดิมในผัง แต่ปีการศึกษาเปลี่ยนตาม — เลือกแบบนี้ถ้าตั้งปีที่เข้าผิดตั้งแต่แรก"
+                  : "วิชาที่กรอกไว้คงปีการศึกษาเดิม จึงย้ายคอลัมน์ในผังตามปีที่เข้าใหม่ — เลือกแบบนี้ถ้าข้อมูลนำเข้ามาจากใบเกรดจริง"}
+              </span>
+            </Label>
+          </div>
         )}
       </DialogBody>
       <DialogFooter className="flex-wrap gap-2 sm:justify-between">

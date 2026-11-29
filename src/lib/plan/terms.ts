@@ -50,3 +50,15 @@ export function previousAcademicTerms(from: AcademicTerm, count: number): Academ
 }
 
 export const ACADEMIC_TERM_RE = /^\d{4}\/(1|2|S)$/;
+
+/**
+ * ปีการศึกษา (พ.ศ.) ของวันที่หนึ่ง — จุฬาฯ เปิดเทอม 1 ราวสิงหาคม ช่วง ม.ค.–พ.ค. ยังเป็นเทอม 2/ซัมเมอร์ของปีการศึกษาก่อน
+ * ใช้ตัดที่ มิ.ย. (ช่วงลงทะเบียนเทอม 1) ไม่ต้องแม่นถึงวัน แค่ใช้บอก "ตอนนี้ปีไหน" ตอนเลือกปีที่เข้า
+ */
+export function currentAcademicYear(now: Date = new Date()): number {
+  const be = now.getFullYear() + 543;
+  return now.getMonth() >= 5 ? be : be - 1;
+}
+
+/** ชั้นปีตอนนี้ของคนที่เข้าปี entryYear — 1–4 = กำลังเรียน · มากกว่า 4 = เกินผัง 4 ปี · น้อยกว่า 1 = ยังไม่เข้า */
+export const yearNow = (entryYear: number, now?: Date) => currentAcademicYear(now) - entryYear + 1;
