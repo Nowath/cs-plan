@@ -103,6 +103,12 @@ export type StudentEdits = {
    * optional: ไฟล์ที่ส่งออกก่อนมีหน้าตารางเรียนไม่มี field นี้
    */
   sections?: Record<string, string>;
+  /**
+   * ย้ายช่องไปเทอมอื่นจากหน้าเว็บ (แผนที่ตั้งใจไว้ ยังไม่มี record) — ทับ slotMoves ของ base
+   * เก็บเป็น PlanTerm ไม่ใช่ปีการศึกษา: เป็นตำแหน่งในผัง แก้ปีที่เข้าแล้วกล่องต้องอยู่ชั้นปีเดิม
+   * optional: ไฟล์ที่ส่งออกก่อนมีฟีเจอร์นี้ไม่มี field นี้
+   */
+  moves?: Record<string, PlanTerm>;
 };
 
 /**

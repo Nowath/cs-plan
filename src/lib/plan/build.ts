@@ -45,6 +45,20 @@ export function applyEdits(student: Student, edits: StudentEdits, curriculum: Cu
   const slots = new Map(curriculum.slots.map((s) => [s.id, s]));
   let enrollments = [...student.enrollments];
 
+  // 0) ย้ายช่องก่อนเติมวิชา: วิชาที่เติมทีหลังจะได้เทอมตามตำแหน่งใหม่ (effectiveTerm)
+  const moves = Object.entries(edits.moves ?? {}).filter(([id]) => slots.has(id));
+  if (moves.length) {
+    const ids = new Set(moves.map(([id]) => id));
+    student = {
+      ...student,
+      slotMoves: [
+        ...student.slotMoves.filter((m) => !ids.has(m.slotId)),
+        // ไม่บอกแถว ให้ buildChart หาแถวว่างในคอลัมน์ใหม่เอง
+        ...moves.map(([slotId, to]) => ({ slotId, to, reason: "ย้ายจากหน้าเว็บ" })),
+      ],
+    };
+  }
+
   // 1) เติมวิชาในช่องว่าง: เปลี่ยนแค่ "วิชาไหน" สถานะ/เทอม/เกรดของความพยายามล่าสุดคงไว้
   for (const [slotId, picked] of Object.entries(edits.fills)) {
     const slot = slots.get(slotId);
@@ -244,7 +258,9 @@ export type SlotInfo = {
     | (PickedCourse & { status: Enrollment["status"]; grade: Grade | null; term: AcademicTerm; unconfirmed: boolean })
     | null;
   /** มีค่าที่แก้จากเว็บค้างอยู่ (ไว้โชว์ปุ่มคืนค่าเดิม) */
-  edited: { fill: boolean; status: boolean };
+  edited: { fill: boolean; status: boolean; move: boolean };
+  /** ย้ายช่องไปเทอมอื่นได้ (ไม่ใช่สหกิจ/ฝึกงานที่ผูกกับช่วงในผัง) */
+  movable: boolean;
   /** base (แผนตั้งต้น/ไฟล์ที่นำเข้า) มี record ของช่องนี้ — ปุ่มคืนค่าเดิมจะกลับไปที่ค่านั้น */
   fromBase: boolean;
 };
@@ -439,7 +455,9 @@ export function buildChart(curriculum: Curriculum, student: Student, meta?: Char
         edited: {
           fill: !!meta && slot.id in meta.edits.fills,
           status: !!meta && slot.id in meta.edits.status,
+          move: !!meta && slot.id in (meta.edits.moves ?? {}),
         },
+        movable: !slot.registerTerm,
         fromBase: baseHas(slot.id),
       },
     });

@@ -22,6 +22,8 @@ type TermOption = { value: AcademicTerm; label: string };
 export type SlotActions = {
   fill: (slotId: string, course: PickedCourse | null) => void;
   status: (slotId: string, edit: StatusEdit | null) => void;
+  /** ย้ายช่องไปเทอมอื่นตามแผน (ยังไม่มี record) · null = กลับตำแหน่งเดิม */
+  move: (slotId: string, term: AcademicTerm | null) => void;
   /** ตั้งสถานะทั้งเทอม (กดหัวคอลัมน์) — คืนจำนวนกล่องที่เปลี่ยน */
   term: (slots: SlotInfo[], term: AcademicTerm, target: TermTarget) => number;
 };
@@ -87,6 +89,8 @@ function SlotBody({
   const title = info.code ? `${info.code} ${info.slotName}` : info.slotName;
   const moved = info.termLabel !== info.curriculumTermLabel;
   const hasCourse = !!info.code || !!info.current;
+  // มี record ที่ยังนับอยู่ = กล่องอยู่ตามเทอมของ record ย้ายผ่านช่อง "เทอม" ของสถานะแทน
+  const attempting = !!info.current && ["planned", "enrolled", "passed"].includes(info.current.status);
 
   const pick = (c: CourseHit) => {
     const course: PickedCourse = { code: c.courseNo, name: c.abbrName, credits: c.credit, genEdType: c.genEdType };
@@ -130,6 +134,10 @@ function SlotBody({
           </section>
         )}
 
+        {info.movable && !attempting && (
+          <MoveForm info={info} termOptions={termOptions} actions={actions} commit={commit} />
+        )}
+
         {hasCourse ? (
           <StatusForm info={info} termOptions={termOptions} actions={actions} commit={commit} />
         ) : (
@@ -139,6 +147,65 @@ function SlotBody({
         {!info.code && <CoursePicker info={info} usedCodes={usedCodes} saving={null} onPick={pick} />}
       </div>
     </>
+  );
+}
+
+/**
+ * ย้ายช่องไปเทอมที่ตั้งใจลง โดยยังไม่ต้องรู้ว่าจะลงวิชาอะไร (วิชาเลือก/Gen Ed/เสรีลงเทอมไหนก็ได้)
+ * เช่นเทอมนี้ไม่ได้ลงเสรีตามผัง ก็ย้ายช่องเสรีไปเทอมหน้า หน่วยกิตของเทอมจะได้ตรงกับที่จะลงจริง
+ */
+function MoveForm({
+  info,
+  termOptions,
+  actions,
+  commit,
+}: {
+  info: SlotInfo;
+  termOptions: TermOption[];
+  actions: SlotActions;
+  commit: (run: () => void, message: string) => void;
+}) {
+  const [term, setTerm] = useState<AcademicTerm>(info.academic);
+  const termItems = Object.fromEntries(termOptions.map((t) => [t.value, `${t.value} · ${t.label}`]));
+
+  return (
+    <section className="grid gap-3" aria-label="ย้ายเทอม">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-heading font-medium">ย้ายไปเทอมอื่น</h3>
+        {info.edited.move && <Badge variant="secondary">ย้ายจากหน้าเว็บ</Badge>}
+      </div>
+      <Field label="เทอมที่ตั้งใจลง" id="mv-term">
+        <Select items={termItems} value={term} onValueChange={(v) => v && setTerm(v as AcademicTerm)}>
+          <SelectTrigger id="mv-term" className="w-full font-chart">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {termOptions.map((t) => (
+              <SelectItem key={t.value} value={t.value} className="font-chart">
+                {termItems[t.value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={term === info.academic}
+          onClick={() => commit(() => actions.move(info.slotId, term), `ย้าย ${info.slotName} ไป ${term} แล้ว`)}
+        >
+          ย้ายช่อง
+        </Button>
+        {info.edited.move && (
+          <Button
+            variant="outline"
+            onClick={() => commit(() => actions.move(info.slotId, null), `ย้าย ${info.slotName} กลับตำแหน่งเดิมแล้ว`)}
+          >
+            <RotateCcwIcon />
+            กลับตำแหน่งเดิม
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }
 

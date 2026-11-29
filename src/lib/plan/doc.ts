@@ -7,12 +7,13 @@ import type {
   Grade,
   PickedCourse,
   PlanDoc,
+  PlanTerm,
   StatusEdit,
   Student,
 } from "@/types/plan";
-import { isFillable } from "./build";
+import { effectiveTerm, isFillable } from "./build";
 import { GRADES_FOR } from "./labels";
-import { ACADEMIC_TERM_RE } from "./terms";
+import { ACADEMIC_TERM_RE, sameTerm } from "./terms";
 
 // การแก้แผนทั้งหมดเป็น pure function บน PlanDoc (คืน doc ใหม่ ไม่แก้ของเดิม)
 // แยกจาก store เพื่อให้ทดสอบได้โดยไม่ต้องมีเบราว์เซอร์ และใช้ตรวจไฟล์ที่นำเข้าด้วยกติกาเดียวกัน
@@ -71,6 +72,22 @@ export function setStatus(doc: PlanDoc, curriculum: Curriculum, slotId: string, 
 }
 
 /**
+ * ย้ายช่องไปเทอมอื่นตามแผน (ยังไม่มี record) — ใช้กับวิชาเลือก/Gen Ed/เสรีที่ลงเทอมไหนก็ได้
+ * เทอมไหนไม่ได้ลงตามผัง ก็ย้ายช่องไปเทอมที่ตั้งใจลงแทน · null หรือย้ายกลับตำแหน่งตาม base = ลบการย้ายทิ้ง
+ * ช่องที่มี record กำลังเรียน/วางแผน/ผ่านแล้ว กล่องอยู่ตามเทอมของ record (placedTerm) ให้แก้เทอมที่สถานะแทน
+ */
+export function setMove(doc: PlanDoc, curriculum: Curriculum, slotId: string, to: PlanTerm | null): PlanDoc {
+  const slot = curriculum.slots.find((s) => s.id === slotId);
+  if (!slot) throw new Error("ไม่พบช่องนี้ในผัง");
+  if (to && !validPlanTerm(to)) throw new Error("เทอมไม่ถูกต้อง");
+  if (slot.registerTerm) throw new Error("สหกิจ/ฝึกงานย้ายเทอมไม่ได้");
+  const moves = { ...doc.edits.moves };
+  if (!to || sameTerm(to, effectiveTerm(slot, doc.base))) delete moves[slotId];
+  else moves[slotId] = { year: to.year, sem: to.sem };
+  return touch(doc, { edits: { ...doc.edits, moves } });
+}
+
+/**
  * เปลี่ยน template: ประวัติการลงเรียนเก็บไว้ทั้งหมด (ยังนับ GPA) แต่การผูกกับช่องที่ไม่มีในแผนใหม่ต้องตัดออก
  * ช่องที่มีรหัสวิชาเหมือนกันใช้ id เดียวกัน (= รหัสวิชา) จึงย้ายข้ามแผนได้เอง
  */
@@ -100,7 +117,12 @@ export function switchTemplate(doc: PlanDoc, next: Curriculum): { doc: PlanDoc; 
     // sections ผูกกับ เทอม+รหัสวิชา ไม่ใช่ช่อง จึงตามไปแผนใหม่ได้ทั้งหมด
     doc: touch(doc, {
       base,
-      edits: { ...doc.edits, fills: keep(doc.edits.fills), status: keep(doc.edits.status) },
+      edits: {
+        ...doc.edits,
+        fills: keep(doc.edits.fills),
+        status: keep(doc.edits.status),
+        ...(doc.edits.moves && { moves: keep(doc.edits.moves) }),
+      },
     }),
     dropped,
   };
@@ -187,11 +209,13 @@ function validEnrollment(v: unknown): v is Enrollment {
   );
 }
 
+function validPlanTerm(v: unknown): v is PlanTerm {
+  return isObj(v) && [1, 2, 3, 4].includes(v.year as number) && [1, 2, "S"].includes(v.sem as 1);
+}
+
 function validMove(v: unknown): boolean {
-  if (!isObj(v) || !isStr(v.slotId, 40) || !isStr(v.reason, 300) || !isObj(v.to)) return false;
-  const { year, sem } = v.to;
-  return [1, 2, 3, 4].includes(year as number) && [1, 2, "S"].includes(sem as 1) &&
-    (v.row === undefined || (typeof v.row === "number" && v.row >= 0 && v.row < 40));
+  if (!isObj(v) || !isStr(v.slotId, 40) || !isStr(v.reason, 300) || !validPlanTerm(v.to)) return false;
+  return v.row === undefined || (typeof v.row === "number" && v.row >= 0 && v.row < 40);
 }
 
 export function parsePlanDoc(raw: unknown): { ok: true; doc: PlanDoc } | { ok: false; error: string } {
@@ -222,6 +246,10 @@ export function parsePlanDoc(raw: unknown): { ok: true; doc: PlanDoc } | { ok: f
   ) {
     return fail("ตอนเรียนที่เลือกในไฟล์ผิดรูปแบบ");
   }
+  const moves = edits.moves ?? {};
+  if (!isObj(moves) || !Object.entries(moves).every(([k, v]) => isStr(k, 40) && validPlanTerm(v))) {
+    return fail("การย้ายช่องในไฟล์ผิดรูปแบบ");
+  }
   return {
     ok: true,
     doc: {
@@ -231,6 +259,7 @@ export function parsePlanDoc(raw: unknown): { ok: true; doc: PlanDoc } | { ok: f
         fills: edits.fills as PlanDoc["edits"]["fills"],
         status: edits.status as PlanDoc["edits"]["status"],
         sections: sections as Record<string, string>,
+        moves: moves as Record<string, PlanTerm>,
       },
       updatedAt: isStr(raw.updatedAt, 40) ? raw.updatedAt : new Date().toISOString(),
     },
