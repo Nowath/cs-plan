@@ -60,7 +60,9 @@ bun run typecheck        # tsc --noEmit
   ผู้ใช้ไม่เอา "แถบสีด้านข้างการ์ด" (left accent border) — ถ้าต้องโยงการ์ดกับสี ใช้สีที่ตัวหนังสือ (เช่นรหัสวิชาเป็น `text-(--tt)`)
 - โลโก้: นกฮูกเส้นเดียว (monoline) ตามสไตล์ที่ผู้ใช้ส่งมา (เส้นเข้มหนาเท่ากัน + เติมสีบางส่วน ไม่มีกรอบพื้นหลัง)
   `src/components/logo.tsx` ใช้ token สี · `src/app/icon.svg` (favicon) กับ `src/lib/logo-svg.ts` รูปเดียวกันแต่ใส่สี hex — **แก้รูปต้องแก้ทั้งสามที่**
-  `logo-svg.ts` ใช้วาด `src/app/apple-icon.tsx` และ `src/app/opengraph-image.tsx` (ภาพแชร์ลิงก์ ฟอนต์ Kanit โหลดจาก Google Fonts ตอน build, cache ด้วย `use cache`)
+  ติดตั้งเป็นแอปได้ (เปิดเต็มจอไม่มีแถบเบราว์เซอร์): `src/app/manifest.ts` (`display: standalone`) + ไอคอน PNG 192/512/maskable จาก `src/app/app-icon/[name]/route.tsx`
+  + `appleWebApp` ใน layout (iOS ไม่อ่าน manifest)
+  `logo-svg.ts` ใช้วาด `src/app/apple-icon.tsx`, `app-icon/[name]` และ `src/app/opengraph-image.tsx` (ภาพแชร์ลิงก์ ฟอนต์ Kanit โหลดจาก Google Fonts ตอน build, cache ด้วย `use cache`)
   ตัววาดภาพ `ImageResponse` ไม่รู้จัก `oklch()` จึงต้องเป็น hex · ไม่มี `favicon.ico` แล้ว (ลบไอคอน create-next-app) · แถบบนมือถือสูง `h-16`
 - หน้า `/schedule` ตารางเรียน: วิชาสถานะกำลังเรียน/วางแผนของเทอมที่เลือก → เลือกตอนเรียน → ตารางรายสัปดาห์ (แถว = วัน, แกนนอน = เวลา)
   + เตือนเวลาเรียนชน/วันสอบวันเดียวกัน · ตรรกะอยู่ใน `src/lib/plan/schedule.ts` (มีเทสต์) · เวลาเรียนจาก `/api/sections`

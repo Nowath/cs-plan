@@ -36,6 +36,8 @@ export const metadata: Metadata = {
   title: "แผนเรียนวิทย์คอมฯ",
   description: DESCRIPTION,
   applicationName: "แผนเรียนวิทย์คอมฯ",
+  // iOS ไม่อ่าน display ใน manifest: ต้องมี meta นี้ "เพิ่มไปยังหน้าจอโฮม" ถึงจะเปิดแบบไม่มีแถบ Safari
+  appleWebApp: { capable: true, title: "แผนเรียน", statusBarStyle: "default" },
   openGraph: {
     type: "website",
     locale: "th_TH",
