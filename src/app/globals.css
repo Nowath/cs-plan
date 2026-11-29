@@ -225,6 +225,22 @@
     outline: 2px solid var(--ring);
     outline-offset: 3px;
   }
+  /* หัวคอลัมน์กดได้ (ตั้งสถานะทั้งเทอม): พื้นจางตอนชี้/โฟกัสบอกว่าเป็นปุ่ม — ปกติโปร่งใส รูป PNG ที่ส่งออกจึงไม่มีพื้นนี้ */
+  .roadmap .rm-col-hit {
+    fill: transparent;
+    transition: fill var(--dur-fast) var(--ease-out);
+  }
+  .roadmap .rm-col:hover .rm-col-hit,
+  .roadmap .rm-col:focus-visible .rm-col-hit {
+    fill: color-mix(in oklch, var(--ink) 7%, transparent);
+  }
+  .roadmap .rm-col:focus-visible {
+    outline: none;
+  }
+  .roadmap .rm-col:focus-visible .rm-col-hit {
+    stroke: var(--ring);
+    stroke-width: 2;
+  }
   @media (prefers-reduced-motion: reduce) {
     .roadmap .rm-edge,
     .roadmap .rm-node {

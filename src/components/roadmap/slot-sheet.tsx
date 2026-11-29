@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import type { CourseHit } from "@/lib/cugetreg";
 import type { SlotInfo } from "@/lib/plan/build";
 import { CATEGORY_LABEL, GRADES_FOR, STATUS_LABEL } from "@/lib/plan/labels";
+import type { TermTarget } from "@/lib/plan/term-status";
 import { cn } from "@/lib/utils";
 import type { AcademicTerm, Grade, PickedCourse, StatusEdit } from "@/types/plan";
 import { CoursePicker } from "./course-picker";
@@ -21,6 +22,8 @@ type TermOption = { value: AcademicTerm; label: string };
 export type SlotActions = {
   fill: (slotId: string, course: PickedCourse | null) => void;
   status: (slotId: string, edit: StatusEdit | null) => void;
+  /** ตั้งสถานะทั้งเทอม (กดหัวคอลัมน์) — คืนจำนวนกล่องที่เปลี่ยน */
+  term: (slots: SlotInfo[], term: AcademicTerm, target: TermTarget) => number;
 };
 
 export function SlotSheet({

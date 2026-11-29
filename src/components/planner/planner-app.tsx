@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { buildChart, summarize } from "@/lib/plan/build";
 import { setFill, setStatus } from "@/lib/plan/doc";
 import { savePlan } from "@/lib/plan/store";
+import { applyTermStatus } from "@/lib/plan/term-status";
 
 // หน้าผังวิชา (/) — ผัง dependency + สถานะของนิสิต อยู่ในพื้นที่หลักของ PlanShell
 
@@ -31,6 +32,11 @@ function RoadmapPage({ doc, curriculum, template, student }: PlanContext) {
   const actions: SlotActions = {
     fill: (slotId, course) => savePlan(setFill(doc, curriculum, slotId, course)),
     status: (slotId, edit) => savePlan(setStatus(doc, curriculum, slotId, edit)),
+    term: (slots, term, target) => {
+      const r = applyTermStatus(doc, curriculum, slots, term, target);
+      if (r.changed) savePlan(r.doc);
+      return r.changed;
+    },
   };
 
   const savePng = async () => {
@@ -66,7 +72,7 @@ function RoadmapPage({ doc, curriculum, template, student }: PlanContext) {
         <div className="grid gap-1">
           <h2 id="roadmap-title" className="font-heading text-2xl font-medium">ผังวิชา</h2>
           <p className="text-sm text-pretty text-muted-foreground">
-            ชี้หรือแตะกล่องเพื่อดูสายวิชาก่อน–หลัง แตะเพื่อแก้สถานะ เกรด เทอม หรือเติมวิชาในช่องว่าง
+            ชี้หรือแตะกล่องเพื่อดูสายวิชาก่อน–หลัง แตะเพื่อแก้สถานะ เกรด เทอม หรือเติมวิชาในช่องว่าง · แตะหัวคอลัมน์เพื่อตั้งสถานะทั้งเทอม
           </p>
         </div>
         <Button variant="outline" onClick={savePng} disabled={exporting} aria-busy={exporting}>

@@ -34,10 +34,13 @@ const visibleLength = (s: string) => s.replace(/[ัิ-ฺ็-๎]/g, "").lengt
 export function RoadmapChart({
   model,
   onSelectSlot,
+  onSelectColumn,
   ref,
 }: {
   model: ChartModel;
   onSelectSlot: (info: SlotInfo) => void;
+  /** กดหัวคอลัมน์ → ตั้งสถานะทั้งเทอม (index ของ model.columns) */
+  onSelectColumn: (index: number) => void;
   /** ใช้ตอน export เป็น PNG */
   ref?: Ref<SVGSVGElement>;
 }) {
@@ -128,6 +131,25 @@ export function RoadmapChart({
                 strokeDasharray="6 5"
               />
             )}
+            {/* หัวคอลัมน์ทั้งก้อนเป็นปุ่มตั้งสถานะทั้งเทอม — rect โปร่งใสรับการกดทั้งพื้นที่ ไม่ใช่แค่ตัวหนังสือ */}
+            <g
+              className="rm-col cursor-pointer"
+              role="button"
+              tabIndex={0}
+              aria-label={`ตั้งสถานะทั้งเทอม ${c.label} (${c.academic})`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectColumn(i);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectColumn(i);
+                }
+              }}
+            >
+              <title>{`ตั้งสถานะทั้งเทอม ${c.label}`}</title>
+              <rect className="rm-col-hit" x={x - 6} y={20} width={GEOM.W + 12} height={c.isNow ? 92 : 70} rx={8} />
             {c.credits && (
               <text x={cx} y={36} textAnchor="middle" fontSize={13} fill="var(--ink-soft)">{c.credits}</text>
             )}
@@ -151,6 +173,7 @@ export function RoadmapChart({
                 ◆ ตอนนี้ {c.academic}
               </text>
             )}
+            </g>
           </g>
         );
       })}
