@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { curriculumFor } from "@/data";
 import type { PlanDoc } from "@/types/plan";
 import { applyEdits, buildChart } from "./build";
-import { emptyDoc, parsePlanDoc, setFill, setMove } from "./doc";
+import { emptyDoc, parsePlanDoc, setFill, setMove, setStatus } from "./doc";
 
 const curriculum = curriculumFor("cs66-single-coop");
 const free = curriculum.slots.find((s) => s.id === "free-1")!;
@@ -42,5 +42,24 @@ describe("ย้ายช่องว่างไปเทอมอื่น", (
     expect(parsePlanDoc(old).ok).toBe(true);
     old.edits.moves = { "free-1": { year: 9, sem: 1 } };
     expect(parsePlanDoc(old).ok).toBe(false);
+  });
+});
+
+describe("สถานะ ยังไม่ลง ของช่องที่เติมจากเว็บ", () => {
+  const course = { code: "0123104", name: "UNIV THAI READING", credits: 3 };
+
+  test("ไฟล์ที่มีสถานะ none ค้าง: เลือกวิชาใหม่แล้วติด", () => {
+    const doc = emptyDoc("cs66-single-coop", 2568);
+    doc.edits.status["free-1"] = { status: "none", term: "2569/S" };
+    const next = setFill(doc, curriculum, "free-1", course);
+    expect(next.edits.status["free-1"]).toBeUndefined();
+    expect(nodeOf(next, "free-1").node.info!.current?.code).toBe("0123104");
+  });
+
+  test("ตั้งยังไม่ลง = เอาวิชาออกจากช่อง ไม่ค้างสถานะ", () => {
+    let doc = setFill(emptyDoc("cs66-single-coop", 2568), curriculum, "free-1", course);
+    doc = setStatus(doc, curriculum, "free-1", { status: "none", term: "2569/1" });
+    expect(doc.edits.fills["free-1"]).toBeUndefined();
+    expect(doc.edits.status["free-1"]).toBeUndefined();
   });
 });

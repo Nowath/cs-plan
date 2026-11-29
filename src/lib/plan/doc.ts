@@ -42,8 +42,11 @@ export function setFill(doc: PlanDoc, curriculum: Curriculum, slotId: string, co
   if (!slot || !isFillable(slot)) throw new Error("ช่องนี้เติมวิชาเองไม่ได้");
   const fills = { ...doc.edits.fills };
   const status = { ...doc.edits.status };
-  if (course) fills[slotId] = course;
-  else {
+  if (course) {
+    fills[slotId] = course;
+    // เลือกวิชา = ตั้งใจลง · สถานะ "ยังไม่ลง" ที่ค้างอยู่จะลบ record ของวิชาที่เพิ่งเลือกทิ้งทุกครั้ง (กล่องว่างเหมือนเลือกไม่ติด)
+    if (status[slotId]?.status === "none") delete status[slotId];
+  } else {
     // ล้างช่องที่ base มีวิชาอยู่ต้องเก็บเป็น null ไว้ ส่วนช่องที่เติมจากเว็บอย่างเดียวลบ key ทิ้งได้เลย
     const hasBase = doc.base.enrollments.some((e) => e.fillsSlot === slotId && isCurrentAttempt(e));
     if (hasBase) fills[slotId] = null;
@@ -65,6 +68,10 @@ export function setStatus(doc: PlanDoc, curriculum: Curriculum, slotId: string, 
       !!slot.code || !!fill || (fill !== null && doc.base.enrollments.some((e) => e.fillsSlot === slotId));
     if (!hasCourse) throw new Error("ช่องนี้ยังไม่มีวิชา เลือกวิชาก่อน");
   }
+  // ช่องว่างที่มีวิชาเพราะเติมจากเว็บอย่างเดียว: "ยังไม่ลง" = เอาวิชาออกจากช่อง
+  // ถ้าเก็บเป็นสถานะไว้ วิชาที่เติมจะหายจากผังแต่ยังค้างในข้อมูล และเลือกวิชาใหม่ก็โดนลบตาม
+  const baseHas = doc.base.enrollments.some((e) => e.fillsSlot === slotId && isCurrentAttempt(e));
+  if (edit?.status === "none" && !slot.code && !baseHas) return setFill(doc, curriculum, slotId, null);
   const status = { ...doc.edits.status };
   if (edit) status[slotId] = edit;
   else delete status[slotId];
