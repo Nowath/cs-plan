@@ -54,6 +54,14 @@ type RawCourse = {
   department: string;
 };
 
+/**
+ * header ของคำตอบ /api/* ที่สำเร็จ: ให้ CDN ของ Vercel เก็บไว้ใช้ร่วมกันทุกคน 1 ชม. แล้วส่งของเก่าระหว่างดึงใหม่ได้อีก 1 วัน
+ * ต้องมีเพราะ "use cache" ข้างล่างเก็บในหน่วยความจำของ instance — บน serverless instance เกิด/ตายเรื่อยๆ จึงแทบไม่ได้ใช้ซ้ำ
+ * แลกกับที่นั่งว่าง (seats) ช้ากว่าจริงได้ถึง ~1 ชม. · เบราว์เซอร์ไม่สน s-maxage จึงยังถามใหม่ทุกครั้ง (แต่ได้จาก CDN)
+ * คำตอบที่ error ห้ามใส่ ไม่งั้น CDN จำ error ไว้ทั้งชั่วโมง
+ */
+export const CDN_CACHE = { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } as const;
+
 /** เทอมนี้มีรายวิชาใน CuGetReg หรือยัง — เทอมอนาคตจะว่างจนกว่าสำนักทะเบียนประกาศ */
 async function hasCourses(term: AcademicTerm): Promise<boolean> {
   "use cache";

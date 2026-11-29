@@ -27,9 +27,23 @@ const plex = IBM_Plex_Sans({
   display: "swap",
 });
 
+const DESCRIPTION =
+  "วางแผนการเรียนวิทยาการคอมพิวเตอร์ จุฬาฯ หลักสูตร CS-66: ผังวิชาต่อเนื่องพร้อมสถานะจริง จัดตารางเรียน และคาดการณ์เกรด";
+
+// ไอคอน (icon.svg, apple-icon) และภาพแชร์ลิงก์ (opengraph-image) มาจากไฟล์ใน app/ — Next.js ใส่ <link>/<meta> ให้เอง
+// openGraph/twitter ตั้งแค่ส่วนที่ไฟล์บอกไม่ได้ · ลิงก์เต็มของภาพใช้โดเมน production ของ Vercel อัตโนมัติ
 export const metadata: Metadata = {
   title: "แผนเรียนวิทย์คอมฯ",
-  description: "ผัง course dependency ของหลักสูตร CS-66 พร้อมสถานะการเรียนจริง",
+  description: DESCRIPTION,
+  applicationName: "แผนเรียนวิทย์คอมฯ",
+  openGraph: {
+    type: "website",
+    locale: "th_TH",
+    siteName: "แผนเรียนวิทย์คอมฯ",
+    title: "แผนเรียนวิทย์คอมฯ",
+    description: DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { getSchedules, resolveTerm } from "@/lib/cugetreg";
+import { CDN_CACHE, getSchedules, resolveTerm } from "@/lib/cugetreg";
 import { ACADEMIC_TERM_RE } from "@/lib/plan/terms";
 import type { AcademicTerm } from "@/types/plan";
 
@@ -23,9 +23,9 @@ export async function GET(request: NextRequest) {
   try {
     // เทอมที่ยังไม่ประกาศตาราง ใช้ตารางเทอมเดียวกันของปีก่อนแทน แล้วบอกผู้ใช้ว่าใช้ของปีไหน
     const used = await resolveTerm(term as AcademicTerm);
-    if (!used) return Response.json({ requested: term, term: null, courses: {} });
+    if (!used) return Response.json({ requested: term, term: null, courses: {} }, { headers: CDN_CACHE });
     const courses = await getSchedules(used, codes);
-    return Response.json({ requested: term, term: used, courses });
+    return Response.json({ requested: term, term: used, courses }, { headers: CDN_CACHE });
   } catch {
     return Response.json({ error: "ติดต่อ CuGetReg ไม่ได้ ลองใหม่อีกครั้ง" }, { status: 502 });
   }
