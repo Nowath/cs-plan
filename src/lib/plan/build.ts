@@ -131,7 +131,7 @@ const GRADE_POINT: Partial<Record<Grade, number>> = {
  * GPA ของชุดวิชา — นับทุกครั้งที่ลง รวมครั้งที่ตก (F = 0) ตามแบบจุฬาฯ · S/U/W ไม่นับ
  * ปัดเศษ ไม่ใช่ตัดทิ้ง — ใบเกรดปี 1 ได้ 101/32 = 3.156 แสดงเป็น 3.16
  */
-export function gpaOf(enrollments: Enrollment[]): { gpa: number; credits: number } | null {
+export function gpaOf(enrollments: Pick<Enrollment, "grade" | "credits">[]): { gpa: number; credits: number } | null {
   const graded = enrollments.filter((e) => e.grade && e.grade in GRADE_POINT);
   const credits = graded.reduce((s, e) => s + e.credits, 0);
   if (!credits) return null;

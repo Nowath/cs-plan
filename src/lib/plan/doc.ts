@@ -50,7 +50,7 @@ export function setFill(doc: PlanDoc, curriculum: Curriculum, slotId: string, co
     // ไม่มีวิชาแล้ว สถานะ/เกรดที่ตั้งไว้ก็ไม่มีความหมาย ถ้าค้างไว้จะไปติดกับวิชาใหม่ที่เลือกทีหลัง
     delete status[slotId];
   }
-  return touch(doc, { edits: { fills, status } });
+  return touch(doc, { edits: { ...doc.edits, fills, status } });
 }
 
 /** ตั้งสถานะ/เกรด/เทอม · null = คืนค่าตาม base */
@@ -97,9 +97,25 @@ export function switchTemplate(doc: PlanDoc, next: Curriculum): { doc: PlanDoc; 
     slotMoves: doc.base.slotMoves.filter((m) => ids.has(m.slotId)),
   };
   return {
-    doc: touch(doc, { base, edits: { fills: keep(doc.edits.fills), status: keep(doc.edits.status) } }),
+    // sections ผูกกับ เทอม+รหัสวิชา ไม่ใช่ช่อง จึงตามไปแผนใหม่ได้ทั้งหมด
+    doc: touch(doc, {
+      base,
+      edits: { ...doc.edits, fills: keep(doc.edits.fills), status: keep(doc.edits.status) },
+    }),
     dropped,
   };
+}
+
+/** key ของตอนเรียนที่เลือก: วิชาเดียวกันลงซ้ำในเทอมเดียวไม่ได้ เทอม+รหัสจึงไม่ซ้ำ */
+export const sectionKey = (term: AcademicTerm, code: string) => `${term}|${code}`;
+
+/** เลือก/ล้างตอนเรียนของวิชาในเทอมนั้น · null = ยังไม่เลือก */
+export function setSection(doc: PlanDoc, term: AcademicTerm, code: string, section: string | null): PlanDoc {
+  if (section !== null && !SECTION_RE.test(section)) throw new Error("เลขตอนเรียนไม่ถูกต้อง");
+  const sections = { ...doc.edits.sections };
+  if (section === null) delete sections[sectionKey(term, code)];
+  else sections[sectionKey(term, code)] = section;
+  return touch(doc, { edits: { ...doc.edits, sections } });
 }
 
 // ---------- ตรวจไฟล์ที่นำเข้า ----------
@@ -108,6 +124,9 @@ export function switchTemplate(doc: PlanDoc, next: Curriculum): { doc: PlanDoc; 
 const STATUSES: Enrollment["status"][] = ["planned", "enrolled", "passed", "failed", "withdrawn"];
 const GRADES: Grade[] = ["A", "B+", "B", "C+", "C", "D+", "D", "F", "S", "U", "W", "I"];
 const GEN_ED: GenEdType[] = ["SO", "HU", "SC", "IN", "NO"];
+
+const SECTION_RE = /^\d{1,4}$/;
+const SECTION_KEY_RE = /^\d{4}\/(1|2|S)\|\d{7}$/;
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const isStr = (v: unknown, max = 200): v is string => typeof v === "string" && v.length <= max;
@@ -168,12 +187,23 @@ export function parsePlanDoc(raw: unknown): { ok: true; doc: PlanDoc } | { ok: f
   if (!isObj(edits.status) || !Object.values(edits.status).every(validStatusEdit)) {
     return fail("สถานะ/เกรดในไฟล์ผิดรูปแบบ");
   }
+  const sections = edits.sections ?? {};
+  if (
+    !isObj(sections) ||
+    !Object.entries(sections).every(([k, v]) => SECTION_KEY_RE.test(k) && typeof v === "string" && SECTION_RE.test(v))
+  ) {
+    return fail("ตอนเรียนที่เลือกในไฟล์ผิดรูปแบบ");
+  }
   return {
     ok: true,
     doc: {
       version: 1,
       base: base as unknown as Student,
-      edits: { fills: edits.fills as PlanDoc["edits"]["fills"], status: edits.status as PlanDoc["edits"]["status"] },
+      edits: {
+        fills: edits.fills as PlanDoc["edits"]["fills"],
+        status: edits.status as PlanDoc["edits"]["status"],
+        sections: sections as Record<string, string>,
+      },
       updatedAt: isStr(raw.updatedAt, 40) ? raw.updatedAt : new Date().toISOString(),
     },
   };

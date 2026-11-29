@@ -100,3 +100,142 @@ export async function searchCourses(opts: {
     department: c.department,
   }));
 }
+
+// ---------- ตอนเรียน / เวลาเรียน / วันสอบ ----------
+
+export type DayCode = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU";
+
+export type ClassTime = {
+  /** LECT / LAB / DISC … ตามที่สำนักทะเบียนส่งมา */
+  type: string;
+  /** null = ไม่ระบุวัน (เช่นวิชาที่นัดเวลาเอง) */
+  day: DayCode | null;
+  /** "HH:MM" · null = ไม่ระบุเวลา */
+  start: string | null;
+  end: string | null;
+  building: string | null;
+  room: string | null;
+  teachers: string[];
+};
+
+export type SectionInfo = {
+  sectionNo: string;
+  closed: boolean;
+  seats: { current: number; max: number } | null;
+  note: string | null;
+  classes: ClassTime[];
+};
+
+export type ExamTime = {
+  /** วันที่แบบ ค.ศ. "YYYY-MM-DD" (CuGetReg ส่งปี พ.ศ. มาในรูปแบบวันที่สากล จึงแปลงให้แล้ว) */
+  date: string;
+  start: string | null;
+  end: string | null;
+};
+
+export type CourseSchedule = {
+  courseNo: string;
+  abbrName: string;
+  credit: number;
+  /** prerequisite แบบข้อความของสำนักทะเบียน เช่น "PRER 2301260" */
+  condition: string | null;
+  midterm: ExamTime | null;
+  final: ExamTime | null;
+  sections: SectionInfo[];
+};
+
+const DAYS: DayCode[] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+const TIME_RE = /^\d{2}:\d{2}$/;
+
+type RawPeriod = { start: string | null; end: string | null } | null;
+type RawExam = { date: string | null; period: RawPeriod } | null;
+type RawScheduleCourse = {
+  courseNo: string;
+  abbrName: string;
+  credit: number;
+  courseCondition: string | null;
+  midterm: RawExam;
+  final: RawExam;
+  sections: {
+    sectionNo: string;
+    closed: boolean;
+    capacity: { current: number; max: number } | null;
+    note: string | null;
+    classes: {
+      type: string;
+      dayOfWeek: string | null;
+      period: RawPeriod;
+      building: string | null;
+      room: string | null;
+      teachers: string[];
+    }[];
+  }[];
+};
+
+const time = (v: string | null | undefined) => (v && TIME_RE.test(v) ? v : null);
+
+/** "2569-02-24T00:00:00.000Z" (ปี พ.ศ.) → "2026-02-24" — ปีเกิน 2400 ถือว่าเป็น พ.ศ. */
+function examOf(raw: RawExam): ExamTime | null {
+  const m = raw?.date?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const year = Number(m[1]) > 2400 ? Number(m[1]) - 543 : Number(m[1]);
+  return { date: `${year}-${m[2]}-${m[3]}`, start: time(raw?.period?.start), end: time(raw?.period?.end) };
+}
+
+const SCHEDULE_FIELDS = /* GraphQL */ `
+  courseNo abbrName credit courseCondition
+  midterm { date period { start end } }
+  final { date period { start end } }
+  sections {
+    sectionNo closed note capacity { current max }
+    classes { type dayOfWeek period { start end } building room teachers }
+  }
+`;
+
+/**
+ * ตอนเรียนของหลายวิชาในเทอมเดียว ยิงครั้งเดียวด้วย alias ต่อวิชา (c0, c1, …)
+ * ค้นด้วย keyword แล้วกรองรหัสตรงตัว เพราะ keyword จับบางส่วนของรหัส/ชื่อด้วย
+ */
+export async function getSchedules(term: AcademicTerm, codes: string[]): Promise<Record<string, CourseSchedule | null>> {
+  "use cache";
+  cacheLife("hours");
+  const fields = codes
+    .map((code, i) => `c${i}: search(filter: { keyword: "${code}", limit: 5, offset: 0 }, courseGroup: $courseGroup) { ${SCHEDULE_FIELDS} }`)
+    .join("\n");
+  const data = await gql<Record<string, RawScheduleCourse[]>>(
+    `query Schedules($courseGroup: CourseGroupInput!) { ${fields} }`,
+    { courseGroup: courseGroup(term) },
+  );
+  return Object.fromEntries(
+    codes.map((code, i) => {
+      const raw = data[`c${i}`]?.find((c) => c.courseNo === code);
+      if (!raw) return [code, null];
+      return [
+        code,
+        {
+          courseNo: raw.courseNo,
+          abbrName: raw.abbrName,
+          credit: raw.credit,
+          condition: raw.courseCondition || null,
+          midterm: examOf(raw.midterm),
+          final: examOf(raw.final),
+          sections: raw.sections.map((s) => ({
+            sectionNo: s.sectionNo,
+            closed: s.closed,
+            seats: s.capacity,
+            note: s.note || null,
+            classes: s.classes.map((c) => ({
+              type: c.type,
+              day: DAYS.includes(c.dayOfWeek as DayCode) ? (c.dayOfWeek as DayCode) : null,
+              start: time(c.period?.start),
+              end: time(c.period?.end),
+              building: c.building || null,
+              room: c.room || null,
+              teachers: c.teachers ?? [],
+            })),
+          })),
+        },
+      ];
+    }),
+  );
+}

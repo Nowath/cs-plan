@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { DownloadIcon, FileDownIcon, FileUpIcon, Loader2Icon, Settings2Icon } from "lucide-react";
+import { FileDownIcon, FileUpIcon, Settings2Icon } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -29,20 +30,13 @@ import { savePlan } from "@/lib/plan/store";
 import type { PlanDoc } from "@/types/plan";
 import { TemplateFields } from "./template-fields";
 
-export function PlanToolbar({
-  doc,
-  onSavePng,
-  exportingPng,
-}: {
-  doc: PlanDoc;
-  onSavePng: () => void;
-  exportingPng: boolean;
-}) {
+// การกระทำระดับ "ทั้งแผน" อยู่ในแผงข้อมูลแผน ใช้ได้จากทุกหน้า (ผัง/ตารางเรียน)
+
+/** นำเข้า/ส่งออก .json — นำเข้าต้องยืนยันก่อน เพราะแทนแผนในเบราว์เซอร์ทั้งหมด */
+export function PlanFileActions({ doc }: { doc: PlanDoc }) {
   const fileRef = useRef<HTMLInputElement>(null);
   // ไฟล์ที่เลือกแล้วรอยืนยันว่าจะทับแผนปัจจุบัน
   const [pending, setPending] = useState<PlanDoc | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const pickFile = async (file: File | undefined) => {
     if (!file) return;
@@ -55,22 +49,14 @@ export function PlanToolbar({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
-          <Settings2Icon />
-          เปลี่ยนแผน
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" onClick={() => fileRef.current?.click()}>
           <FileUpIcon />
           นำเข้า .json
         </Button>
-        <Button variant="outline" size="sm" onClick={() => exportPlanFile(doc)}>
+        <Button variant="outline" onClick={() => exportPlanFile(doc)}>
           <FileDownIcon />
           ส่งออก .json
-        </Button>
-        <Button variant="outline" size="sm" onClick={onSavePng} disabled={exportingPng} aria-busy={exportingPng}>
-          {exportingPng ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-          บันทึกเป็น PNG
         </Button>
         <input
           ref={fileRef}
@@ -108,6 +94,27 @@ export function PlanToolbar({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  );
+}
+
+/** ปุ่มไอคอนเปิดหน้าต่างเปลี่ยนแผน/ปีที่เข้า (+ ล้างแผน) */
+export function PlanSettingsButton({ doc }: { doc: PlanDoc }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        className="size-11 lg:size-9"
+        onClick={() => setSettingsOpen(true)}
+        aria-label="เปลี่ยนแผนการเรียน"
+        title="เปลี่ยนแผนการเรียน"
+      >
+        <Settings2Icon className="size-5" />
+      </Button>
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -128,8 +135,8 @@ export function PlanToolbar({
           <AlertDialogHeader>
             <AlertDialogTitle>ล้างแผนทั้งหมด?</AlertDialogTitle>
             <AlertDialogDescription>
-              เกรด วิชาที่เติม และการย้ายช่องทั้งหมดในเบราว์เซอร์นี้จะหาย แล้วกลับไปหน้าเลือกแผน ย้อนกลับไม่ได้
-              ถ้าอยากเก็บไว้ ให้ส่งออก .json ก่อน
+              เกรด วิชาที่เติม ตอนเรียนที่เลือก และการย้ายช่องทั้งหมดในเบราว์เซอร์นี้จะหาย แล้วกลับไปหน้าเลือกแผน
+              ย้อนกลับไม่ได้ ถ้าอยากเก็บไว้ ให้ส่งออก .json ก่อน
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -174,12 +181,15 @@ function PlanSettings({ doc, onDone, onReset }: { doc: PlanDoc; onDone: () => vo
         <DialogTitle className="font-heading font-medium">แผนการเรียน</DialogTitle>
         <DialogDescription>เปลี่ยนแผนแล้วประวัติการเรียนยังอยู่ครบ วิชาที่ไม่มีช่องในแผนใหม่จะไม่แสดงในผังแต่ยังนับ GPA</DialogDescription>
       </DialogHeader>
-      <TemplateFields curriculumId={choice.curriculumId} entryYear={choice.entryYear} onChange={setChoice} />
-      {changedYear && hasHistory && (
-        <p className="text-sm text-warn">
-          เปลี่ยนปีที่เข้าแล้ววิชาที่ลงไว้จะย้ายคอลัมน์ตาม เพราะชั้นปีคิดจากปีการศึกษา − ปีที่เข้า + 1
-        </p>
-      )}
+      {/* การ์ดแผน 6 ใบบนมือถือสูงเกินจอ → ให้ส่วนนี้เลื่อนเอง ปุ่มบันทึกจะได้อยู่ในจอตลอด */}
+      <DialogBody className="grid gap-4">
+        <TemplateFields curriculumId={choice.curriculumId} entryYear={choice.entryYear} onChange={setChoice} />
+        {changedYear && hasHistory && (
+          <p className="text-sm text-warn">
+            เปลี่ยนปีที่เข้าแล้ววิชาที่ลงไว้จะย้ายคอลัมน์ตาม เพราะชั้นปีคิดจากปีการศึกษา − ปีที่เข้า + 1
+          </p>
+        )}
+      </DialogBody>
       <DialogFooter className="flex-wrap gap-2 sm:justify-between">
         <Button variant="ghost" className="text-destructive" onClick={onReset}>
           ล้างแผนทั้งหมด

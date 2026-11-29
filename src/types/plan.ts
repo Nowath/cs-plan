@@ -97,6 +97,12 @@ export type StudentEdits = {
   fills: Record<string, PickedCourse | null>;
   /** สถานะ/เกรด/เทอมของช่อง ทับค่าใน student.ts */
   status: Record<string, StatusEdit>;
+  /**
+   * ตอนเรียน (section) ที่เลือกในหน้าตารางเรียน — key = sectionKey(เทอม, รหัสวิชา) ไม่ใช่ Slot.id
+   * เพราะ section เป็นของ "วิชานี้ในเทอมนี้" (เทอมเดียวลงวิชาเดิมซ้ำไม่ได้) และต้องไม่หายตอนเปลี่ยนแผน
+   * optional: ไฟล์ที่ส่งออกก่อนมีหน้าตารางเรียนไม่มี field นี้
+   */
+  sections?: Record<string, string>;
 };
 
 /**

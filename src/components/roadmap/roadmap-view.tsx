@@ -24,7 +24,7 @@ export function RoadmapView({
   return (
     <>
       {/* ผังกว้างกว่าจอมือถือ ให้เลื่อนแนวนอนในกล่องตัวเอง ไม่ดันทั้งหน้า */}
-      <div className="overflow-x-auto overscroll-x-contain rounded-xl border bg-background">
+      <div className="overflow-x-auto overscroll-x-contain rounded-3xl bg-card shadow-float">
         <RoadmapChart
           ref={svgRef}
           model={model}

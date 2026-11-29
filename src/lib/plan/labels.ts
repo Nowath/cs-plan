@@ -36,3 +36,12 @@ export const GEN_ED_LABEL: Record<Exclude<GenEdType, "NO">, string> = {
   SC: "วิทยาศาสตร์",
   IN: "สหศาสตร์",
 };
+
+/** วันในตารางเรียน (รหัสวันตาม CuGetReg) */
+export const DAY_LABEL = {
+  MO: "จันทร์", TU: "อังคาร", WE: "พุธ", TH: "พฤหัสบดี", FR: "ศุกร์", SA: "เสาร์", SU: "อาทิตย์",
+} as const;
+
+export const DAY_SHORT = {
+  MO: "จ.", TU: "อ.", WE: "พ.", TH: "พฤ.", FR: "ศ.", SA: "ส.", SU: "อา.",
+} as const;

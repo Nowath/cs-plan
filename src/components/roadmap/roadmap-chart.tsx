@@ -104,7 +104,7 @@ export function RoadmapChart({
       {/* แถบสีประจำชั้นปีอยู่ล่างสุด: พื้นจางครอบทุกเทอมของปี + แถบเข้มด้านบนบอกว่าเป็นปีไหน */}
       {model.years.map((y) => (
         <g key={y.year}>
-          <rect x={y.x} y={10} width={y.w} height={model.height - 18} rx={10} fill={`var(--year-${y.year}-wash)`} />
+          <rect x={y.x} y={10} width={y.w} height={model.height - 18} rx={16} fill={`var(--year-${y.year}-wash)`} />
           <rect x={y.x} y={10} width={y.w} height={4} rx={2} fill={`var(--year-${y.year})`} />
         </g>
       ))}
@@ -239,7 +239,8 @@ function Node({
         y={n.y}
         width={n.w}
         height={H}
-        rx={3}
+        // มุมมนตามโครงใหม่ (ต้นแบบ Iconly) แต่ไม่เกินครึ่งความสูงแถวป้าย/หัวลูกศรที่เข้าขอบบนครึ่งซ้าย
+        rx={8}
         fill={n.ghost ? "none" : `var(--cat-${n.category})`}
         stroke={n.ghost ? "var(--ink-soft)" : stroke.color ?? `var(--cat-${n.category}-stroke)`}
         strokeWidth={n.ghost ? 1.4 : stroke.width}
