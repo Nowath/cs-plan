@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { curriculumFor } from "@/data";
 import { applyEdits, buildChart } from "./build";
-import { emptyDoc } from "./doc";
+import { emptyDoc, setFill } from "./doc";
 import { applyTermStatus, planTermStatus } from "./term-status";
 
 const curriculum = curriculumFor("cs66-single-coop");
@@ -38,5 +38,29 @@ describe("ตั้งสถานะทั้งเทอม", () => {
     const model2 = chartOf(r.doc);
     const slots2 = model2.nodes.filter((n) => n.col === i && !n.ghost && n.info).map((n) => n.info!);
     expect(planTermStatus(slots2, "2568/1", "none").change.length).toBe(plan.change.length);
+  });
+
+  test("ล้างสถานะทั้งเทอม: วิชาที่เติมช่องว่างไว้ยังอยู่ ไม่ต้องค้นใหม่", () => {
+    let doc = setFill(emptyDoc("cs66-single-coop", 2568), curriculum, "free-1", {
+      code: "0123104",
+      name: "UNIV THAI READING",
+      credits: 3,
+    });
+    const academic = applyEdits(doc.base, doc.edits, curriculum).enrollments.find((e) => e.fillsSlot === "free-1")!.term;
+    const slotsIn = (d: typeof doc) => {
+      const model = chartOf(d);
+      const i = model.columns.findIndex((c) => c.academic === academic);
+      return model.nodes.filter((n) => n.col === i && !n.ghost && n.info).map((n) => n.info!);
+    };
+    expect(planTermStatus(slotsIn(doc), academic, "none").change.map((s) => s.slotId)).toContain("free-1");
+    doc = applyTermStatus(doc, curriculum, slotsIn(doc), academic, "none").doc;
+
+    const after = slotsIn(doc).find((s) => s.slotId === "free-1")!;
+    expect(after.current).toBeNull();
+    expect(after.held?.code).toBe("0123104");
+    // ตั้งทั้งเทอมเป็นวางแผนอีกรอบ ช่องนี้ไม่ถูกนับเป็นช่องว่าง
+    const again = planTermStatus(slotsIn(doc), academic, "planned");
+    expect(again.empty.some((s) => s.slotId === "free-1")).toBe(false);
+    expect(again.change.some((s) => s.slotId === "free-1")).toBe(true);
   });
 });

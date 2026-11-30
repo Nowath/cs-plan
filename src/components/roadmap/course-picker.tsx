@@ -42,7 +42,7 @@ export function CoursePicker({
 
   return (
     <section className="grid gap-3" aria-label="ค้นหาวิชามาเติม">
-      <h3 className="font-heading font-medium">{info.current ? "เปลี่ยนวิชา" : "เลือกวิชามาเติม"}</h3>
+      <h3 className="font-heading font-medium">{info.current || info.held ? "เปลี่ยนวิชา" : "เลือกวิชามาเติม"}</h3>
       <div className="relative">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -143,7 +143,7 @@ function Results({
         {data.courses.map((c) => {
           const usedIn = usedCodes[c.courseNo];
           const taken = !!usedIn && usedIn !== info.slotId;
-          const isCurrent = info.current?.code === c.courseNo;
+          const isCurrent = (info.current ?? info.held)?.code === c.courseNo;
           return (
             <li key={c.courseNo}>
               <button

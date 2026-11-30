@@ -56,10 +56,26 @@ describe("สถานะ ยังไม่ลง ของช่องที�
     expect(nodeOf(next, "free-1").node.info!.current?.code).toBe("0123104");
   });
 
-  test("ตั้งยังไม่ลง = เอาวิชาออกจากช่อง ไม่ค้างสถานะ", () => {
+  test("ตั้งยังไม่ลง = เอาแค่สถานะออก วิชายังอยู่ในช่องและกล่องรออยู่เทอมเดิม", () => {
+    let doc = setFill(emptyDoc("cs66-single-coop", 2568), curriculum, "free-1", course);
+    doc = setStatus(doc, curriculum, "free-1", { status: "planned", term: "2570/2" });
+    doc = setStatus(doc, curriculum, "free-1", { status: "none", term: "2570/2" });
+    const { node, column } = nodeOf(doc, "free-1");
+    expect(node.info!.current).toBeNull();
+    expect(node.info!.held?.code).toBe("0123104");
+    expect(node.status).not.toBe("planned");
+    expect(column.academic).toBe("2570/2");
+    // ไม่นับเป็นวิชาที่ลง (ไม่มี record) แต่ตั้งสถานะใหม่ได้โดยไม่ต้องเลือกวิชาอีก
+    expect(applyEdits(doc.base, doc.edits, curriculum).enrollments.some((e) => e.fillsSlot === "free-1")).toBe(false);
+    doc = setStatus(doc, curriculum, "free-1", { status: "planned", term: "2570/2" });
+    expect(nodeOf(doc, "free-1").node.info!.current).toMatchObject({ code: "0123104", status: "planned" });
+  });
+
+  test("ล้างวิชา (setFill null) ยังเอาวิชาออกจากช่องได้", () => {
     let doc = setFill(emptyDoc("cs66-single-coop", 2568), curriculum, "free-1", course);
     doc = setStatus(doc, curriculum, "free-1", { status: "none", term: "2569/1" });
+    doc = setFill(doc, curriculum, "free-1", null);
     expect(doc.edits.fills["free-1"]).toBeUndefined();
-    expect(doc.edits.status["free-1"]).toBeUndefined();
+    expect(nodeOf(doc, "free-1").node.info!.held).toBeNull();
   });
 });

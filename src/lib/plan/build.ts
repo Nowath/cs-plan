@@ -116,6 +116,18 @@ export function effectiveTerm(slot: Slot, student: Student): PlanTerm {
 }
 
 /**
+ * วิชาที่ยังอยู่ในช่องว่างแม้ล้างสถานะเป็น "ยังไม่ลง" แล้ว (applyEdits ลบ record ทิ้ง จึงต้องหาจาก edits/base)
+ * วิชาที่เติมจากเว็บ หรือ record ของ base ที่ยังนับ · fills เป็น null = ผู้ใช้ล้างวิชาออกจากช่องแล้ว
+ */
+function heldCourse(slotId: string, meta?: ChartMeta): PickedCourse | null {
+  if (!meta || meta.edits.status[slotId]?.status !== "none") return null;
+  const fill = meta.edits.fills[slotId];
+  if (fill !== undefined) return fill;
+  const b = primaryRecord(meta.base.enrollments.filter(isCurrentAttempt), slotId);
+  return b ? { code: b.code, name: b.name, credits: b.credits } : null;
+}
+
+/**
  * คอลัมน์ที่กล่องอยู่จริง (ใช้ที่นี่ที่เดียวทั้งเว็บ):
  *   1. มี record ผ่าน/กำลังเรียน/วางแผน → เทอมที่ลงจริง (Calc I ถอนเทอม 1 ลงใหม่ผ่านเทอม 2 → อยู่เทอม 2)
  *      ยกเว้นสหกิจ/ฝึกงานที่ลงทะเบียน registerTerm แต่กล่องอยู่ซัมเมอร์ตามผัง
@@ -257,6 +269,8 @@ export type SlotInfo = {
   current:
     | (PickedCourse & { status: Enrollment["status"]; grade: Grade | null; term: AcademicTerm; unconfirmed: boolean })
     | null;
+  /** วิชาที่เติมช่องว่างไว้แต่ล้างสถานะเป็น "ยังไม่ลง" (ไม่มี record) — กล่องยังโชว์วิชา ไม่ต้องค้นใหม่ตอนจะลง */
+  held: PickedCourse | null;
   /** มีค่าที่แก้จากเว็บค้างอยู่ (ไว้โชว์ปุ่มคืนค่าเดิม) */
   edited: { fill: boolean; status: boolean; move: boolean };
   /** ย้ายช่องไปเทอมอื่นได้ (ไม่ใช่สหกิจ/ฝึกงานที่ผูกกับช่วงในผัง) */
@@ -356,6 +370,15 @@ export function buildChart(curriculum: Curriculum, student: Student, meta?: Char
   for (const e of student.enrollments) {
     if (e.fillsSlot && e.status !== "failed" && e.status !== "withdrawn") usedCodes[e.code] = e.fillsSlot;
   }
+  const heldOf = new Map<string, PickedCourse>();
+  for (const slot of curriculum.slots) {
+    const h = !slot.code && !primaryRecord(student.enrollments, slot.id) ? heldCourse(slot.id, meta) : null;
+    if (h) {
+      heldOf.set(slot.id, h);
+      // ยังอยู่ในช่อง = ยังนับว่าใช้วิชานี้แล้ว กันเลือกวิชาเดียวกันซ้ำในช่องอื่น
+      usedCodes[h.code] ??= slot.id;
+    }
+  }
 
   // วางกล่อง: ช่องที่อยู่ตำแหน่งตามผังวางก่อน ช่องที่ถูกย้ายวางทีหลัง ถ้าชนกล่องอื่นเลื่อนหาแถวว่างที่ใกล้ที่สุด
   // (ย้ายเทอมจากหน้าเว็บไม่ได้บอกแถว และ slotMoves ใน student.ts ก็อาจชนกันได้ถ้าแก้มือ)
@@ -387,6 +410,7 @@ export function buildChart(curriculum: Curriculum, student: Student, meta?: Char
     const { col, row } = placed.get(slot.id)!;
     const w = slot.span ? W + PITCH * (slot.span - 1) : W;
     const e = primaryRecord(student.enrollments, slot.id);
+    const held = heldOf.get(slot.id) ?? null;
 
     // ค้าง = เลยเทอมที่ผังของภาคกำหนดมาแล้วแต่ยังไม่ผ่าน/ไม่ได้ลง (ตก/ถอนแสดงสถานะของมันเองอยู่แล้ว)
     const overdue = !e && !!nowTerm && termIndex(slot.term) < termIndex(nowTerm);
@@ -410,6 +434,10 @@ export function buildChart(curriculum: Curriculum, student: Student, meta?: Char
       line1 = `${e.code} (${e.credits})`;
       line2 = clip(`${shortSlot(slot.name)} · ${e.name}`, 19);
       title = `${slot.name}: ${e.code} ${e.name}${e.slotUnconfirmed ? " (การนับหมวดยังไม่ยืนยันกับภาค)" : ""}`;
+    } else if (held) {
+      line1 = `${held.code} (${held.credits})`;
+      line2 = clip(`${shortSlot(slot.name)} · ${held.name}`, 19);
+      title = `${slot.name}: ${held.code} ${held.name} (ยังไม่ได้ตั้งสถานะ)`;
     } else {
       line1 = `${slot.name} (${slot.credits})`;
       line2 = null;
@@ -452,6 +480,7 @@ export function buildChart(curriculum: Curriculum, student: Student, meta?: Char
               unconfirmed: !!e.slotUnconfirmed,
             }
           : null,
+        held,
         edited: {
           fill: !!meta && slot.id in meta.edits.fills,
           status: !!meta && slot.id in meta.edits.status,

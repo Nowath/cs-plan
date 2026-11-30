@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 const TARGETS: { value: TermTarget; label: string; hint: string }[] = [
   { value: "enrolled", label: "กำลังเรียน", hint: "เทอมที่ลงทะเบียนแล้ว" },
   { value: "planned", label: "วางแผนไว้", hint: "เทอมที่จะลงข้างหน้า" },
-  { value: "none", label: "ล้างสถานะ", hint: "เอากำลังเรียน/วางแผนของเทอมนี้ออก" },
+  { value: "none", label: "ล้างสถานะ", hint: "เอากำลังเรียน/วางแผนออก วิชาที่เติมไว้ยังอยู่" },
 ];
 
 export function TermStatusDialog({
@@ -79,8 +79,8 @@ export function TermStatusDialog({
 
           <ul className="grid gap-1.5 text-sm" aria-label="วิชาในเทอมนี้">
             {slots.map((s) => {
-              const name = s.current?.name ?? s.slotName;
-              const code = s.current?.code ?? s.code;
+              const name = s.current?.name ?? s.held?.name ?? s.slotName;
+              const code = s.current?.code ?? s.held?.code ?? s.code;
               const now = s.current ? STATUS_LABEL[s.current.status] : "ยังไม่ได้ลง";
               const why = changing.has(s.slotId)
                 ? null

@@ -235,7 +235,7 @@ function Node({
   const badgeFill = BADGE_FILL[n.status];
   const badgeW = n.badge ? visibleLength(n.badge) * 7 + 16 : 0;
   const label = n.info
-    ? `${n.title} — ${n.info.code || n.info.current ? "กดเพื่อแก้สถานะหรือเกรด" : "กดเพื่อค้นหาและเติมวิชา"}`
+    ? `${n.title} — ${n.info.code || n.info.current || n.info.held ? "กดเพื่อแก้สถานะหรือเกรด" : "กดเพื่อค้นหาและเติมวิชา"}`
     : n.title;
 
   return (

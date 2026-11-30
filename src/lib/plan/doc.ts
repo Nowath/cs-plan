@@ -13,7 +13,7 @@ import type {
 } from "@/types/plan";
 import { effectiveTerm, isFillable } from "./build";
 import { GRADES_FOR } from "./labels";
-import { ACADEMIC_TERM_RE, sameTerm } from "./terms";
+import { ACADEMIC_TERM_RE, sameTerm, toPlan } from "./terms";
 
 // การแก้แผนทั้งหมดเป็น pure function บน PlanDoc (คืน doc ใหม่ ไม่แก้ของเดิม)
 // แยกจาก store เพื่อให้ทดสอบได้โดยไม่ต้องมีเบราว์เซอร์ และใช้ตรวจไฟล์ที่นำเข้าด้วยกติกาเดียวกัน
@@ -68,14 +68,17 @@ export function setStatus(doc: PlanDoc, curriculum: Curriculum, slotId: string, 
       !!slot.code || !!fill || (fill !== null && doc.base.enrollments.some((e) => e.fillsSlot === slotId));
     if (!hasCourse) throw new Error("ช่องนี้ยังไม่มีวิชา เลือกวิชาก่อน");
   }
-  // ช่องว่างที่มีวิชาเพราะเติมจากเว็บอย่างเดียว: "ยังไม่ลง" = เอาวิชาออกจากช่อง
-  // ถ้าเก็บเป็นสถานะไว้ วิชาที่เติมจะหายจากผังแต่ยังค้างในข้อมูล และเลือกวิชาใหม่ก็โดนลบตาม
-  const baseHas = doc.base.enrollments.some((e) => e.fillsSlot === slotId && isCurrentAttempt(e));
-  if (edit?.status === "none" && !slot.code && !baseHas) return setFill(doc, curriculum, slotId, null);
+  // "ยังไม่ลง" เอาแค่สถานะออก วิชาที่เติมในช่องว่างยังอยู่ (ผู้ใช้เลือก: ล้างทั้งเทอมแล้วไม่ต้องค้นวิชาใหม่)
+  // เอาวิชาออกจากช่องใช้ setFill(null) ("ล้างวิชา" ในแผงกล่อง) · กล่องที่ไม่มีสถานะแสดงวิชาผ่าน SlotInfo.held
   const status = { ...doc.edits.status };
   if (edit) status[slotId] = edit;
   else delete status[slotId];
-  return touch(doc, { edits: { ...doc.edits, status } });
+  let next = touch(doc, { edits: { ...doc.edits, status } });
+  // ช่องว่างที่เคยวางไว้เทอมไหน ให้กล่องรออยู่เทอมนั้นต่อ (ผ่าน moves) — ไม่งั้นพอไม่มี record
+  // กล่องเด้งกลับเทอมตามผังของภาค ซึ่งมักเป็นเทอมที่ผ่านไปแล้วและขึ้น "ค้าง"
+  const at = edit?.status === "none" && !slot.code && !slot.registerTerm ? toPlan(edit.term, doc.base.entryYear) : null;
+  if (at) next = setMove(next, curriculum, slotId, at);
+  return next;
 }
 
 /**

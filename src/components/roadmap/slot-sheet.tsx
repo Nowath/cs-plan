@@ -88,7 +88,9 @@ function SlotBody({
 
   const title = info.code ? `${info.code} ${info.slotName}` : info.slotName;
   const moved = info.termLabel !== info.curriculumTermLabel;
-  const hasCourse = !!info.code || !!info.current;
+  // วิชาในช่องว่าง: record ที่มีสถานะ หรือวิชาที่ล้างสถานะไว้แต่ยังเก็บในช่อง (held)
+  const course = info.current ?? info.held;
+  const hasCourse = !!info.code || !!course;
   // มี record ที่ยังนับอยู่ = กล่องอยู่ตามเทอมของ record ย้ายผ่านช่อง "เทอม" ของสถานะแทน
   const attempting = !!info.current && ["planned", "enrolled", "passed"].includes(info.current.status);
 
@@ -108,15 +110,15 @@ function SlotBody({
       </SheetHeader>
 
       <div className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto overscroll-contain p-4 scrollbar-none">
-        {!info.code && info.current && (
+        {!info.code && course && (
           <section className="grid gap-2" aria-label="วิชาที่อยู่ในช่องนี้">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-chart font-semibold">
-                  {info.current.code}{" "}
-                  <span className="font-normal text-muted-foreground">({info.current.credits})</span>
+                  {course.code}{" "}
+                  <span className="font-normal text-muted-foreground">({course.credits})</span>
                 </p>
-                <p className="text-sm text-muted-foreground">{info.current.name}</p>
+                <p className="text-sm text-muted-foreground">{course.name}</p>
               </div>
               <Button
                 variant="outline"
@@ -126,7 +128,7 @@ function SlotBody({
                 ล้างวิชา
               </Button>
             </div>
-            {info.current.unconfirmed && (
+            {(info.current ? info.current.unconfirmed : true) && (
               <p className="text-sm text-warn">
                 ยังไม่ยืนยันกับภาคว่าวิชานี้นับเป็น {CATEGORY_LABEL[info.category]} ได้
               </p>

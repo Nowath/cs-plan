@@ -19,13 +19,14 @@ export type TermStatusPlan = {
 /**
  * แยกกล่องในคอลัมน์ว่าจะเปลี่ยนอะไรบ้าง
  * ตก/ถอนตั้งเป็นกำลังเรียน/วางแผนได้ (= ลงใหม่) ประวัติตก/ถอนยังอยู่ตามกติกาของ applyEdits
- * "none" ล้างเฉพาะกล่องที่กำลังเรียน/วางแผนไว้ในเทอมนี้ ไม่แตะประวัติ
+ * "none" ล้างเฉพาะสถานะกำลังเรียน/วางแผนไว้ในเทอมนี้ ไม่แตะประวัติ และวิชาที่เติมช่องว่างไว้ยังอยู่ในช่อง
  */
 export function planTermStatus(slots: SlotInfo[], term: AcademicTerm, target: TermTarget): TermStatusPlan {
   const plan: TermStatusPlan = { change: [], graded: [], empty: [] };
   for (const s of slots) {
     const cur = s.current;
-    if (!s.code && !cur) plan.empty.push(s);
+    // ช่องที่ล้างสถานะไว้แต่ยังมีวิชา (held) ตั้งสถานะได้ตามปกติ
+    if (!s.code && !cur && !s.held) plan.empty.push(s);
     else if (cur?.status === "passed") plan.graded.push(s);
     else if (target === "none") {
       if ((cur?.status === "enrolled" || cur?.status === "planned") && cur.term === term) plan.change.push(s);
