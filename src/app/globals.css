@@ -257,3 +257,20 @@
     display: none;
   }
 }
+
+/* เงาบอกว่า "ยังเลื่อนลงได้" บนแถบที่ติดล่างของกล่องเลื่อน (sticky bottom) — ใช้คู่กับ scrollbar-none
+ * ผูกกับตำแหน่งเลื่อนของกล่องด้วย scroll-driven animation: เลื่อนจนสุดแล้วเงาจางหาย
+ * กล่องที่เนื้อหาไม่ล้น timeline ไม่ทำงาน → ไม่มีเงา · เบราว์เซอร์ที่ไม่รองรับก็แค่ไม่มีเงา ไม่พัง */
+@keyframes scroll-cue {
+  0%,
+  92% {
+    box-shadow: 0 -10px 16px -10px light-dark(oklch(0.35 0.03 264 / 0.18), oklch(0 0 0 / 0.6));
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+@utility scroll-cue {
+  animation: scroll-cue linear both;
+  animation-timeline: scroll(nearest block);
+}

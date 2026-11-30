@@ -96,7 +96,9 @@ function Frame({ panel, children }: { panel?: ReactNode; children: ReactNode }) 
     <div className="h-dvh overflow-hidden bg-canvas lg:p-4">
       <div
         className={cn(
-          "mx-auto flex h-full max-w-[1800px] flex-col bg-background",
+          // กว้างสุด = แถบไอคอน + แผงข้อมูล + ผังวิชาทั้งผัง (~1776px) พอดี — จอยาว (ultrawide/curve) จะเห็นผังครบไม่ต้องเลื่อน
+          // แคบกว่านี้ (เดิม 1800) จอยาวเหลือขอบว่างข้างละเป็นพันพิกเซลแต่ผังยังต้องเลื่อน · ถ้าผังกว้างขึ้นให้ขยายตาม
+          "mx-auto flex h-full max-w-[2256px] flex-col bg-background",
           "lg:flex-row lg:overflow-hidden lg:rounded-3xl lg:shadow-float",
         )}
       >
@@ -317,7 +319,8 @@ function PlanPanel({ ctx }: { ctx: PlanContext }) {
         )}
       </div>
 
-      <div className="sticky bottom-0 border-t bg-card px-4 py-4 sm:px-6 lg:px-7">
+      {/* scroll-cue: เงาขึ้นด้านบนแถบตอนยังมีเนื้อหาซ่อนอยู่ข้างใต้ — แผงซ่อนแถบเลื่อน จอเตี้ย (เช่นจอยาว 1080) เนื้อหาเลยมานิดเดียวจนดูเหมือนถูกตัด */}
+      <div className="sticky bottom-0 border-t bg-card px-4 py-4 scroll-cue sm:px-6 lg:px-7">
         <PlanFileActions doc={doc} />
       </div>
     </div>
