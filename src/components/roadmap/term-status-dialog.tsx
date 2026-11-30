@@ -24,7 +24,11 @@ const TARGETS: { value: TermTarget; label: string; hint: string }[] = [
   { value: "enrolled", label: "กำลังเรียน", hint: "เทอมที่ลงทะเบียนแล้ว" },
   { value: "planned", label: "วางแผนไว้", hint: "เทอมที่จะลงข้างหน้า" },
   { value: "none", label: "ล้างสถานะ", hint: "เอากำลังเรียน/วางแผนออก วิชาที่เติมไว้ยังอยู่" },
+  { value: "all", label: "ล้างหมด", hint: "เอาทุกสถานะออกรวมเกรด วิชาที่เติมไว้ยังอยู่" },
 ];
+
+/** ล้างหมดได้ผลเป็น "ยังไม่ได้ลง" เหมือนล้างสถานะ ต่างกันแค่ว่ารวมกล่องที่มีเกรด */
+const resultLabel = (t: TermTarget) => STATUS_LABEL[t === "all" ? "none" : t];
 
 export function TermStatusDialog({
   column,
@@ -44,6 +48,8 @@ export function TermStatusDialog({
   if (!column) return null;
   const plan = planTermStatus(slots, column.academic, target);
   const changing = new Set(plan.change.map((s) => s.slotId));
+  // เกรดจริงที่จะหาย (ผ่าน/ตก/ถอน) — ต้องเตือนก่อนกด เพราะเป็นการลบข้อมูลไม่ใช่แค่เปลี่ยนแผน
+  const losingGrades = plan.change.filter((s) => s.current?.grade).length;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -53,14 +59,15 @@ export function TermStatusDialog({
             ตั้งสถานะทั้งเทอม · {column.label}
           </DialogTitle>
           <DialogDescription>
-            ทุกวิชาในคอลัมน์ {column.academic} จะเป็นสถานะเดียวกัน วิชาที่ผ่านแล้วไม่ถูกเปลี่ยน
+            ทุกวิชาในคอลัมน์ {column.academic} จะเป็นสถานะเดียวกัน
+            {target === "all" ? " รวมวิชาที่มีเกรดแล้วด้วย" : " วิชาที่ผ่านแล้วไม่ถูกเปลี่ยน"}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-4">
           <RadioGroup
             value={target}
             onValueChange={(v) => setTarget(v as TermTarget)}
-            className="grid gap-2 sm:grid-cols-3"
+            className="grid gap-2 sm:grid-cols-2"
             aria-label="สถานะที่จะตั้ง"
           >
             {TARGETS.map((t) => (
@@ -98,7 +105,7 @@ export function TermStatusDialog({
                   <span className="shrink-0 text-xs">
                     {why ?? (
                       <>
-                        {now} → <span className="font-medium text-primary">{STATUS_LABEL[target]}</span>
+                        {now} → <span className="font-medium text-primary">{resultLabel(target)}</span>
                       </>
                     )}
                   </span>
@@ -106,11 +113,22 @@ export function TermStatusDialog({
               );
             })}
           </ul>
+
+          {losingGrades > 0 && (
+            <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-pretty">
+              เกรด {losingGrades} วิชาของเทอมนี้จะถูกลบ (GPA/GPAX คำนวณใหม่) · ถ้าเกรดมาจากไฟล์ที่นำเข้า
+              กด &ldquo;คืนค่าเดิม&rdquo; ที่กล่องเพื่อเอากลับได้ ถ้ากรอกจากเว็บจะหายถาวร
+            </p>
+          )}
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
-          <Button disabled={plan.change.length === 0} onClick={() => onApply(target)}>
-            เปลี่ยน {plan.change.length} วิชา
+          <Button
+            variant={losingGrades > 0 ? "destructive" : "default"}
+            disabled={plan.change.length === 0}
+            onClick={() => onApply(target)}
+          >
+            {target === "all" ? "ล้าง" : "เปลี่ยน"} {plan.change.length} วิชา
           </Button>
         </DialogFooter>
       </DialogContent>
