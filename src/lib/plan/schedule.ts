@@ -1,23 +1,31 @@
 import type { ClassTime, CourseSchedule, DayCode, ExamTime, SectionInfo } from "@/lib/cugetreg";
-import type { AcademicTerm, Enrollment, Student } from "@/types/plan";
+import type { AcademicTerm, Enrollment, Grade, Student } from "@/types/plan";
 
 // ตรรกะหน้าตารางเรียน (pure function ทดสอบได้โดยไม่มีเบราว์เซอร์)
 // ข้อมูลเวลาเรียนมาจาก CuGetReg ส่วนว่าเรียนวิชาไหน/ตอนไหนมาจากแผนของผู้ใช้
 
 export const DAY_ORDER: DayCode[] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
-/** สถานะที่ถือว่า "จะเรียน/กำลังเรียน" ในเทอมนั้น — ผ่าน/ตก/ถอนเป็นอดีต ไม่ต้องจัดตาราง */
+/** สถานะที่ถือว่า "จะเรียน/กำลังเรียน" ในเทอมนั้น */
 const isActive = (e: Enrollment) => e.status === "planned" || e.status === "enrolled";
+/** เรียนจบเทอมนั้นแล้ว (ผ่าน/ตก) — ยังอยู่ในตารางเรียน (ผู้ใช้สั่ง: ได้เกรดแล้วไม่ต้องลบออก)
+ *  ถอนไม่นับ เพราะเลิกเข้าเรียนแล้ว อยู่ในตารางจะทำให้เข้าใจผิดว่ายังมีคาบ */
+const isAttended = (e: Enrollment) => e.status === "passed" || e.status === "failed";
 
-/** เทอมที่มีวิชากำลังเรียนหรือวางแผนไว้ เรียงตามเวลา (AcademicTerm เรียงแบบสตริงได้) */
-export function scheduleTerms(student: Student): AcademicTerm[] {
+/** เทอมที่มีวิชากำลังเรียนหรือวางแผนไว้ เรียงตามเวลา (AcademicTerm เรียงแบบสตริงได้) — ใช้กับหน้าคาดการณ์เกรด */
+export function activeTerms(student: Student): AcademicTerm[] {
   return [...new Set(student.enrollments.filter(isActive).map((e) => e.term))].sort();
+}
+
+/** เทอมในหน้าตารางเรียน: มีวิชากำลังเรียน/วางแผนไว้ หรือเรียนจบแล้ว — เทอมที่ได้เกรดครบแล้วยังเปิดดูตารางได้ */
+export function scheduleTerms(student: Student): AcademicTerm[] {
+  return [...new Set(student.enrollments.filter((e) => isActive(e) || isAttended(e)).map((e) => e.term))].sort();
 }
 
 /** เทอมเริ่มต้น: เทอมที่กำลังเรียนอยู่ล่าสุด ถ้าไม่มีก็เทอมแรกที่วางแผนไว้ */
 export function defaultScheduleTerm(student: Student): AcademicTerm | null {
   const enrolled = student.enrollments.filter((e) => e.status === "enrolled").map((e) => e.term).sort();
-  return enrolled.at(-1) ?? scheduleTerms(student)[0] ?? null;
+  return enrolled.at(-1) ?? activeTerms(student)[0] ?? null;
 }
 
 export type TermCourse = {
@@ -29,20 +37,37 @@ export type TermCourse = {
   slotId?: string;
 };
 
-/** วิชาของเทอมนั้น — รหัสซ้ำนับครั้งเดียว (record ซ้ำจากการแก้หลายรอบไม่ควรโผล่สองแถบ) */
+const toCourse = (e: Enrollment) => ({
+  code: e.code,
+  name: e.name,
+  credits: e.credits,
+  ...(e.fillsSlot && { slotId: e.fillsSlot }),
+});
+
+/** วิชาของเทอมนั้นที่กำลังเรียน/วางแผนไว้ — รหัสซ้ำนับครั้งเดียว (record ซ้ำจากการแก้หลายรอบไม่ควรโผล่สองแถบ) */
 export function termCourses(student: Student, term: AcademicTerm): TermCourse[] {
   const seen = new Map<string, TermCourse>();
   for (const e of student.enrollments) {
     if (e.term !== term || !isActive(e) || seen.has(e.code)) continue;
-    seen.set(e.code, {
-      code: e.code,
-      name: e.name,
-      credits: e.credits,
-      status: e.status as TermCourse["status"],
-      ...(e.fillsSlot && { slotId: e.fillsSlot }),
-    });
+    seen.set(e.code, { ...toCourse(e), status: e.status as TermCourse["status"] });
   }
   return [...seen.values()].sort((a, b) => a.code.localeCompare(b.code));
+}
+
+export type ScheduleCourse = Omit<TermCourse, "status"> & {
+  status: TermCourse["status"] | "passed" | "failed";
+  /** เกรดจริง ของวิชาที่เรียนจบเทอมนั้นแล้ว */
+  grade?: Grade;
+};
+
+/** วิชาในหน้าตารางเรียน: กำลังเรียน/วางแผนไว้ + ที่เรียนจบเทอมนั้นแล้ว (ผ่าน/ตก) */
+export function scheduleCourses(student: Student, term: AcademicTerm): ScheduleCourse[] {
+  const out = new Map<string, ScheduleCourse>(termCourses(student, term).map((c) => [c.code, c]));
+  for (const e of student.enrollments) {
+    if (e.term !== term || !isAttended(e) || out.has(e.code)) continue;
+    out.set(e.code, { ...toCourse(e), status: e.status as "passed" | "failed", ...(e.grade && { grade: e.grade }) });
+  }
+  return [...out.values()].sort((a, b) => a.code.localeCompare(b.code));
 }
 
 /**

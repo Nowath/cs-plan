@@ -7,6 +7,8 @@ import {
   defaultScheduleTerm,
   examClashes,
   resolveSection,
+  activeTerms,
+  scheduleCourses,
   scheduleTerms,
   termCourses,
 } from "./schedule";
@@ -97,9 +99,16 @@ describe("วิชาของเทอม", () => {
       { term: "2569/2", code: "2301375", name: "Database", credits: 3, status: "planned" },
     ],
   };
-  test("นับเฉพาะกำลังเรียน/วางแผน และรหัสซ้ำนับครั้งเดียว", () => {
-    expect(scheduleTerms(student)).toEqual(["2569/1", "2569/2"]);
+  test("termCourses นับเฉพาะกำลังเรียน/วางแผน และรหัสซ้ำนับครั้งเดียว", () => {
+    expect(activeTerms(student)).toEqual(["2569/1", "2569/2"]);
     expect(termCourses(student, "2569/1").map((c) => c.code)).toEqual(["2301265"]);
+  });
+  test("ตารางเรียนเก็บวิชาที่ได้เกรดแล้ว (ผ่าน/ตก) แต่ไม่เอาวิชาที่ถอน", () => {
+    expect(scheduleTerms(student)).toEqual(["2568/1", "2569/1", "2569/2"]);
+    expect(scheduleCourses(student, "2568/1")).toEqual([
+      { code: "2301107", name: "Calc I", credits: 3, status: "passed", grade: "A" },
+    ]);
+    expect(scheduleCourses(student, "2569/1").map((c) => c.code)).toEqual(["2301265"]); // Comp Sys ถอนแล้ว
   });
   test("เทอมเริ่มต้นคือเทอมที่กำลังเรียน", () => {
     expect(defaultScheduleTerm(student)).toBe("2569/1");

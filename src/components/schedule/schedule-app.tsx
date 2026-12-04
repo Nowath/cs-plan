@@ -15,7 +15,7 @@ import {
   examClashes,
   resolveSection,
   scheduleTerms,
-  termCourses,
+  scheduleCourses,
 } from "@/lib/plan/schedule";
 import { savePlan } from "@/lib/plan/store";
 import { termLabelTh, toPlan } from "@/lib/plan/terms";
@@ -62,7 +62,7 @@ function SchedulePage({ doc, student }: PlanContext) {
 }
 
 function TermSchedule({ doc, student, term }: Pick<PlanContext, "doc" | "student"> & { term: AcademicTerm }) {
-  const courses = useMemo(() => termCourses(student, term), [student, term]);
+  const courses = useMemo(() => scheduleCourses(student, term), [student, term]);
   const codes = useMemo(() => courses.map((c) => c.code), [courses]);
   const { data, loading, error, retry } = useSchedules(term, codes);
   const slow = useDelayedFlag(loading);

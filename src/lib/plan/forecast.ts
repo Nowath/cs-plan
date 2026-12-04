@@ -1,7 +1,7 @@
 import type { AcademicTerm, Curriculum, Enrollment, Grade, PlanDoc, StatusEdit, Student } from "@/types/plan";
 import { gpaOf, summarize } from "./build";
 import { setStatus } from "./doc";
-import { scheduleTerms, termCourses, type TermCourse } from "./schedule";
+import { activeTerms, termCourses, type TermCourse } from "./schedule";
 
 // คาดการณ์เกรด: ผู้ใช้ใส่เกรดที่คิดว่าจะได้ของวิชาที่กำลังเรียน/วางแผนไว้ → GPA เทอมนั้น + GPAX หลังจบเทอม
 // เป็น "ถ้า" จนกว่าผู้ใช้กดบันทึก (saveGrades) จึงรับ predictions แยกจาก Student
@@ -18,7 +18,7 @@ export const PREDICT_GRADES: Grade[] = ["A", "B+", "B", "C+", "C", "D+", "D", "F
 const NO_CREDIT = new Set<Grade>(["F", "U", "W"]);
 
 /** เทอมที่คาดการณ์ได้ = เทอมที่มีวิชากำลังเรียน/วางแผนไว้ (ชุดเดียวกับหน้าตารางเรียน) */
-export const forecastTerms = scheduleTerms;
+export const forecastTerms = activeTerms;
 
 export type ForecastCourse = Omit<TermCourse, "status"> & {
   status: Enrollment["status"];

@@ -2,13 +2,21 @@ import type { Ref } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ClassTime, CourseSchedule, ExamTime, SectionInfo } from "@/lib/cugetreg";
-import { DAY_SHORT } from "@/lib/plan/labels";
-import type { TermCourse } from "@/lib/plan/schedule";
+import { DAY_SHORT, STATUS_LABEL } from "@/lib/plan/labels";
+import type { ScheduleCourse } from "@/lib/plan/schedule";
 import { cn } from "@/lib/utils";
 
 // การ์ดวิชาในเทอม: เลือกตอนเรียน + ดูคาบ/ห้อง/อาจารย์/วันสอบ — แถบสีด้านซ้ายตรงกับแถบในตารางเรียน
 
 const NO_SECTION = "none";
+
+// ป้ายสถานะ: สีเดียวกับป้ายบนกล่องในผัง (กำลังเรียน = น้ำเงินทึบ, วางแผน = เส้นประ, ผ่าน = เขียว, ตก = แดง)
+const BADGE: Record<ScheduleCourse["status"], string> = {
+  enrolled: "bg-now text-on-status",
+  planned: "border border-dashed border-now text-now",
+  passed: "bg-pass text-on-status",
+  failed: "border border-destructive text-destructive",
+};
 
 const classLine = (c: ClassTime) =>
   [
@@ -43,7 +51,7 @@ export function CourseCard({
   onSection,
   ref,
 }: {
-  course: TermCourse;
+  course: ScheduleCourse;
   /** undefined = ยังโหลดอยู่ · null = ไม่พบใน CuGetReg เทอมนี้ */
   schedule: CourseSchedule | null | undefined;
   section: SectionInfo | null;
@@ -86,10 +94,11 @@ export function CourseCard({
           <span
             className={cn(
               "shrink-0 rounded-full px-2 py-0.5 text-xs",
-              course.status === "enrolled" ? "bg-now text-on-status" : "border border-dashed border-now text-now",
+              BADGE[course.status],
             )}
           >
-            {course.status === "enrolled" ? "กำลังเรียน" : "วางแผนไว้"}
+            {STATUS_LABEL[course.status]}
+            {course.grade && ` · ${course.grade}`}
           </span>
         </div>
         <p className="text-sm text-muted-foreground">{course.credits} หน่วยกิต</p>
