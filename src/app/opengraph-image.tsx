@@ -6,11 +6,11 @@ import { BRAND, logoDataUri } from "@/lib/logo-svg";
 // ตัววาดภาพไม่มีฟอนต์ไทยในตัว ต้องโหลด Kanit (ฟอนต์หัวข้อของเว็บ) เฉพาะตัวอักษรที่ใช้จาก Google Fonts ตอน build
 // โหลดไม่ได้ (เช่น build แบบไม่มีเน็ต) → ใช้ข้อความอังกฤษแทน ดีกว่าได้ภาพที่ตัวไทยเป็นกล่องสี่เหลี่ยม
 
-export const alt = "แผนเรียนวิทย์คอมฯ — ผังวิชา ตารางเรียน และคาดการณ์เกรด หลักสูตร CS-66 จุฬาฯ";
+export const alt = "OwlPlan — ผังวิชา ตารางเรียน และคาดการณ์เกรด หลักสูตร CS-66 จุฬาฯ";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const TITLE = "แผนเรียนวิทย์คอมฯ";
+const TITLE = "OwlPlan";
 const SUB = "ผังวิชา · ตารางเรียน · คาดการณ์เกรด";
 const NOTE = "วิทยาการคอมพิวเตอร์ จุฬาฯ หลักสูตร CS-66";
 
@@ -64,7 +64,7 @@ export default async function OpengraphImage() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontSize: 84, fontWeight: 600, color: BRAND.ink, lineHeight: 1.2 }}>
-            {thai ? TITLE : "CS Study Planner"}
+            {TITLE}
           </div>
           <div style={{ fontSize: 40, fontWeight: 500, color: BRAND.primary }}>
             {thai ? SUB : "Roadmap · Timetable · Grade forecast"}

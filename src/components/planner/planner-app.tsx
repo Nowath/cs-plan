@@ -61,8 +61,8 @@ function RoadmapPage({ doc, curriculum, template, student }: PlanContext) {
         `ข้อมูล ณ ${dateTh}`,
       ].filter(Boolean).join(" · ");
       await exportChartPng(svgRef.current, {
-        filename: `cs-study-plan-${yy}-${now.toISOString().slice(0, 10)}.png`,
-        title: `แผนเรียนวิทย์คอมฯ · ${template.label} · รหัส ${yy}`,
+        filename: `owlplan-${yy}-${now.toISOString().slice(0, 10)}.png`,
+        title: `OwlPlan · ${template.label} · รหัส ${yy}`,
         subtitle: summary,
       });
     } catch (e) {

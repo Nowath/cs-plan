@@ -125,9 +125,9 @@ function Rail() {
   const pathname = usePathname();
   return (
     <nav aria-label="เมนูหลัก" className="hidden w-19 shrink-0 flex-col items-center gap-3 border-r py-6 lg:flex">
-      <Link href="/" title="แผนเรียนวิทย์คอมฯ" className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <Link href="/" title="OwlPlan" className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <Logo className="size-12" />
-        <span className="sr-only">แผนเรียนวิทย์คอมฯ หน้าแรก</span>
+        <span className="sr-only">OwlPlan หน้าแรก</span>
       </Link>
       <ul className="mt-4 grid gap-3">
         {NAV.map(({ href, label, Icon }) => (
@@ -204,7 +204,7 @@ function MobileBar({ panel }: { panel?: ReactNode }) {
       </Sheet>
       {/* ชื่อเว็บ ไม่ใช่ชื่อหน้า — หัวข้อของหน้าอยู่ใต้แถบนี้อยู่แล้ว ใส่ซ้ำจะอ่านสองรอบ */}
       <Logo className="size-9" />
-      <p className="ml-2.5 font-heading text-lg leading-tight font-semibold">แผนเรียนวิทย์คอมฯ</p>
+      <p className="ml-2.5 font-heading text-lg leading-tight font-semibold">OwlPlan</p>
     </header>
   );
 }

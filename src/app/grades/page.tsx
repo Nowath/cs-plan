@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { GradesApp } from "@/components/grades/grades-app";
 
 export const metadata: Metadata = {
-  title: "คาดการณ์เกรด · แผนเรียนวิทย์คอมฯ",
+  title: "คาดการณ์เกรด · OwlPlan",
   description: "ใส่เกรดที่คิดว่าจะได้ของแต่ละวิชาในเทอม แล้วดู GPA เทอมนั้นและ GPAX หลังจบเทอม",
 };
 

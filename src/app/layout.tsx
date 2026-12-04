@@ -33,16 +33,16 @@ const DESCRIPTION =
 // ไอคอน (icon.svg, apple-icon) และภาพแชร์ลิงก์ (opengraph-image) มาจากไฟล์ใน app/ — Next.js ใส่ <link>/<meta> ให้เอง
 // openGraph/twitter ตั้งแค่ส่วนที่ไฟล์บอกไม่ได้ · ลิงก์เต็มของภาพใช้โดเมน production ของ Vercel อัตโนมัติ
 export const metadata: Metadata = {
-  title: "แผนเรียนวิทย์คอมฯ",
+  title: "OwlPlan",
   description: DESCRIPTION,
-  applicationName: "แผนเรียนวิทย์คอมฯ",
+  applicationName: "OwlPlan",
   // iOS ไม่อ่าน display ใน manifest: ต้องมี meta นี้ "เพิ่มไปยังหน้าจอโฮม" ถึงจะเปิดแบบไม่มีแถบ Safari
-  appleWebApp: { capable: true, title: "แผนเรียน", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "OwlPlan", statusBarStyle: "default" },
   openGraph: {
     type: "website",
     locale: "th_TH",
-    siteName: "แผนเรียนวิทย์คอมฯ",
-    title: "แผนเรียนวิทย์คอมฯ",
+    siteName: "OwlPlan",
+    title: "OwlPlan",
     description: DESCRIPTION,
   },
   twitter: { card: "summary_large_image" },

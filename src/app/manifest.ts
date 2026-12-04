@@ -5,8 +5,8 @@ import { BRAND } from "@/lib/logo-svg";
 // ถ้าไม่มีไฟล์นี้ Chrome ถือว่าเป็นแค่ทางลัดไปหน้าเว็บ แถบที่อยู่และแท็บยังโผล่อยู่
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "แผนเรียนวิทย์คอมฯ",
-    short_name: "แผนเรียน",
+    name: "OwlPlan",
+    short_name: "OwlPlan",
     description: "วางแผนการเรียนวิทยาการคอมพิวเตอร์ จุฬาฯ หลักสูตร CS-66",
     id: "/",
     start_url: "/",

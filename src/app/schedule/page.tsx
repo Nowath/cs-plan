@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ScheduleApp } from "@/components/schedule/schedule-app";
 
 export const metadata: Metadata = {
-  title: "ตารางเรียน · แผนเรียนวิทย์คอมฯ",
+  title: "ตารางเรียน · OwlPlan",
   description: "จัดตารางเรียนรายสัปดาห์จากวิชาในแผน พร้อมตรวจเวลาเรียนและวันสอบชนกัน",
 };
 

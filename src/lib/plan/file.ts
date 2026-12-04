@@ -9,7 +9,7 @@ const MAX_BYTES = 1_000_000; // แผนจริงไม่กี่สิบ
 export function exportPlanFile(doc: PlanDoc) {
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
   const date = new Date().toISOString().slice(0, 10);
-  downloadBlob(blob, `cs-study-plan-${String(doc.base.entryYear).slice(-2)}-${date}.json`);
+  downloadBlob(blob, `owlplan-${String(doc.base.entryYear).slice(-2)}-${date}.json`);
 }
 
 export async function readPlanFile(file: File): Promise<PlanDoc> {
