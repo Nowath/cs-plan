@@ -18,8 +18,17 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { forecast, forecastTerms, PREDICT_GRADES, saveGrades, type Predictions } from "@/lib/plan/forecast";
-import { defaultScheduleTerm, termCourses } from "@/lib/plan/schedule";
+import {
+  forecast,
+  forecastCourses,
+  forecastTerms,
+  gradeFor,
+  PREDICT_GRADES,
+  saveGrades,
+  type Predictions,
+} from "@/lib/plan/forecast";
+import { STATUS_LABEL } from "@/lib/plan/labels";
+import { defaultScheduleTerm } from "@/lib/plan/schedule";
 import { savePlan } from "@/lib/plan/store";
 import { cn } from "@/lib/utils";
 import type { AcademicTerm, Grade } from "@/types/plan";
@@ -27,6 +36,7 @@ import type { AcademicTerm, Grade } from "@/types/plan";
 // หน้าคาดการณ์เกรด (/grades): เลือกเทอม → ใส่เกรดที่คิดว่าจะได้ทีละวิชา → GPA เทอม + GPAX หลังจบเทอม
 // เกรดที่ใส่เป็น "ถ้า" อยู่ใน state ของหน้า จนกว่าจะกด "บันทึกลงผังวิชา" (ยืนยันก่อน เพราะเปลี่ยนสถานะหลายกล่องพร้อมกัน)
 // เก็บทุกเทอมไว้ใน state เดียว: GPAX ของเทอมหลังต้องรวมเกรดที่ใส่ไว้ของเทอมก่อนด้วย
+// วิชาที่มีเกรดจริงแล้วในเทอมนั้นอยู่ในลิสต์ เลือกเกรดจริงไว้ให้ (ผู้ใช้เลือก) ไม่งั้น GPA เทอมไม่ครบและไม่ตรงกับผัง
 
 export function GradesApp() {
   return <PlanShell>{(ctx) => <GradesPage {...ctx} />}</PlanShell>;
@@ -42,7 +52,7 @@ function GradesPage({ doc, curriculum, student }: PlanContext) {
   const router = useRouter();
   const term = picked && terms.includes(picked) ? picked : defaultScheduleTerm(student);
 
-  const courses = useMemo(() => (term ? termCourses(student, term) : []), [student, term]);
+  const courses = useMemo(() => (term ? forecastCourses(student, term) : []), [student, term]);
   const result = useMemo(() => (term ? forecast(student, predictions, term) : null), [student, predictions, term]);
 
   if (!term || !result) return <NoActiveTerms title="ยังไม่มีวิชาให้คาดการณ์เกรด" />;
@@ -56,7 +66,9 @@ function GradesPage({ doc, curriculum, student }: PlanContext) {
       return { ...p, [term]: next };
     });
   const earlier = result.unfilled.filter((u) => u.term !== term);
-  const filled = courses.filter((c) => chosen[c.code]);
+  const filled = courses.filter((c) => gradeFor(predictions, term, c));
+  // ที่จะบันทึก = เกรดที่ใส่ต่างจากของเดิม (วิชาที่มีเกรดจริงแล้วเลือกเกรดเดิมไว้ ไม่ใช่การเปลี่ยน)
+  const changed = courses.filter((c) => chosen[c.code] && chosen[c.code] !== c.real);
 
   const save = () => {
     // AlertDialogAction เป็นแค่ Button ไม่ปิด dialog เอง
@@ -142,14 +154,15 @@ function GradesPage({ doc, curriculum, student }: PlanContext) {
             <Button
               variant="ghost"
               size="sm"
-              disabled={filled.length === 0}
+              // ล้าง = กลับไปเกรดจริง/ยังไม่ใส่ จึงกดได้เมื่อมีเกรดที่ใส่เองอยู่
+              disabled={Object.keys(chosen).length === 0}
               onClick={() => setPredictions((p) => ({ ...p, [term]: {} }))}
             >
               <RotateCcwIcon />
               ล้าง
             </Button>
             {/* ใส่บางวิชาก็บันทึกได้ วิชาที่ไม่ได้ใส่คงสถานะเดิม */}
-            <Button size="sm" disabled={filled.length === 0} onClick={() => setConfirming(true)}>
+            <Button size="sm" disabled={changed.length === 0} onClick={() => setConfirming(true)}>
               <SaveIcon />
               บันทึกลงผังวิชา
             </Button>
@@ -163,7 +176,8 @@ function GradesPage({ doc, curriculum, student }: PlanContext) {
                   <span className="font-chart font-semibold">{c.code}</span> {c.name}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {c.credits} หน่วยกิต · {c.status === "enrolled" ? "กำลังเรียน" : "วางแผนไว้"}
+                  {c.credits} หน่วยกิต · {STATUS_LABEL[c.status]}
+                  {c.real && ` · เกรดจริง ${c.real}`}
                 </p>
               </div>
               <ToggleGroup
@@ -171,8 +185,8 @@ function GradesPage({ doc, curriculum, student }: PlanContext) {
                 spacing={1}
                 // จอเล็ก 11 ปุ่มไม่พอแถวเดียว ให้ขึ้นบรรทัดใหม่แทนการเลื่อนแนวนอน
                 className="w-full flex-wrap lg:w-auto"
-                value={chosen[c.code] ? [chosen[c.code]] : []}
-                // กดปุ่มที่เลือกอยู่ซ้ำ = ล้างเกรดของวิชานั้น
+                value={gradeFor(predictions, term, c) ? [gradeFor(predictions, term, c)!] : []}
+                // กดปุ่มที่เลือกอยู่ซ้ำ = ล้างเกรดที่ใส่ (วิชาที่มีเกรดจริงกลับไปเกรดจริง)
                 onValueChange={(v) => setGrade(c.code, (v[0] as Grade | undefined) ?? null)}
                 aria-label={`เกรดที่คาดว่าจะได้ ${c.code} ${c.name}`}
               >
@@ -197,19 +211,22 @@ function GradesPage({ doc, curriculum, student }: PlanContext) {
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>บันทึกเกรด {filled.length} วิชาลงผังวิชา?</AlertDialogTitle>
+            <AlertDialogTitle>บันทึกเกรด {changed.length} วิชาลงผังวิชา?</AlertDialogTitle>
             <AlertDialogDescription>
-              วิชาเหล่านี้ในเทอม {term} จะเปลี่ยนจาก “กำลังเรียน/วางแผนไว้” เป็นผ่าน ตก หรือถอน ตามเกรดที่ใส่
-              และนับใน GPAX จริง แก้กลับได้ที่หน้าผังวิชา
+              วิชาเหล่านี้ในเทอม {term} จะเป็นผ่าน ตก หรือถอน ตามเกรดที่ใส่ และนับใน GPAX จริง
+              {changed.some((c) => c.real) && " วิชาที่มีเกรดอยู่แล้วจะถูกแก้เป็นเกรดใหม่"} · แก้กลับได้ที่หน้าผังวิชา
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="grid gap-1 text-sm">
-            {filled.map((c) => (
+            {changed.map((c) => (
               <li key={c.code} className="flex justify-between gap-3">
                 <span className="min-w-0 truncate">
                   <span className="font-chart">{c.code}</span> {c.name}
                 </span>
-                <span className="font-chart font-semibold">{chosen[c.code]}</span>
+                <span className="font-chart font-semibold">
+                  {c.real && <span className="font-normal text-muted-foreground">{c.real} → </span>}
+                  {chosen[c.code]}
+                </span>
               </li>
             ))}
           </ul>
