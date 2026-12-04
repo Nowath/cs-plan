@@ -1,4 +1,4 @@
-/* CS Study Planner — หน้าตาเว็บ
+/* OwlPlan — หน้าตาเว็บ
  * macrostructure (2026-11-29, ผู้ใช้เลือก): โครง 3 แผงตาม Dribbble "Iconly Roadmap" (Piqo Studio)
  *   https://dribbble.com/shots/15543844-Iconly-Roadmap — แถบไอคอนซ้าย (สลับหน้า) · แผงข้อมูลแผน (ชื่อใหญ่ + การ์ดหลักสีน้ำเงิน + ลิสต์ความคืบหน้ารายปี)
  *   · พื้นที่หลัก (ผังวิชา / ตารางเรียน) · จอเล็กกว่า lg: แผงข้อมูลอยู่บน แถบไอคอนย้ายไปล่างจอ
@@ -9,7 +9,7 @@
  * ตัดสินแล้ว: มุมมน (radius 0.875rem) · เงานุ่มชั้นเดียว (--float-shadow → shadow-float) กับการ์ดที่ลอย ที่เหลือใช้เส้นขนแมว
  *   สีเน้นเดียวคือน้ำเงิน "กำลังเรียน" (--status-now) ใช้เป็น primary ด้วย
  *   สีหมวดวิชาในผังต้องตรงกับผังของภาค ห้ามปรับให้ "สวยขึ้น" เพราะนิสิตเทียบกับผังจริง (ผู้ใช้ยืนยันซ้ำตอนเปลี่ยนโครง)
- *   สีวิชาในตารางเรียน (--tt-N + .tt-bar พื้นอ่อน+กรอบ) ใช้ในหน้าตารางเรียนเท่านั้น แยกวิชาด้วยสายตา ไม่เกี่ยวกับหมวด
+ *   สีวิชาในตารางเรียน (--tt-N + .tt-bar พื้นพาสเทลทึบ ไม่มีกรอบ) ใช้ในหน้าตารางเรียนเท่านั้น แยกวิชาด้วยสายตา ไม่เกี่ยวกับหมวด
  * สีสัน: แต่ละชั้นปีมีสีประจำ (--year-N) ใช้กับแถบพื้นหลังผัง ชื่อเทอม และการ์ด/แถบความคืบหน้าเท่านั้น สีกล่องยังเป็นสีหมวดตามผังของภาค
  * dark mode: ปุ่มสลับ 3 โหมด (ตามเครื่อง/สว่าง/มืด) ตั้ง data-theme บน <html> ส่วน "ตามเครื่อง" คือไม่มี data-theme
  *   สีทุกตัวเขียนเป็น light-dark(สว่าง, มืด) คู่กันบรรทัดเดียว แล้วให้ color-scheme ตัดสินว่าใช้ฝั่งไหน
@@ -191,22 +191,34 @@
 /* ---------- ผัง (SVG) ----------
  * ไฮไลต์สายวิชาใช้ selector ข้ามกลุ่ม (จางทุกอย่างที่ไม่ใช่สาย) ซึ่งเขียนเป็น utility ไม่ได้ จึงรวมไว้ที่นี่ที่เดียว */
 @layer components {
-  /* แถบวิชาในตารางเรียน: พื้นอ่อนของสีวิชา + กรอบบางสีเดียวกัน ตัวหนังสือเข้มอมสีวิชา (ผู้ใช้ให้เปลี่ยนจากพื้นสีทึบลายทแยง)
-   * ผสมกับ --card / --foreground จึงได้ทั้งสองธีมเอง: สว่าง = พื้นพาสเทล ตัวเข้ม · มืด = พื้นมืดอมสี ตัวสว่าง
+  /* แถบวิชาในตารางเรียน (รอบสาม ตามต้นแบบ schedule ที่ผู้ใช้ส่งมา): พื้นพาสเทลทึบของสีวิชา ไม่มีกรอบ ตัวหนังสือสีปกติ
+   * สว่าง = ผสมสีวิชาจางบนการ์ดขาว · มืด = ผสมเข้มขึ้นเพราะพื้นการ์ดมืด ไม่งั้นแยกวิชาไม่ออก
+   * [data-live] = คาบที่กำลังเรียนอยู่ตอนนี้: บล็อกสีเข้มแบบต้นแบบ (สลับเป็นสีอ่อนในโหมดมืดเอง เพราะใช้ --foreground)
    * ทำเป็น class เพราะ color-mix ชุดเดียวกันใช้ทุกแถบ */
   .tt-bar {
-    /* แยกตามธีมตรงๆ: ผสมกับ --foreground ที่เป็น light-dark() แล้วได้ค่าไม่ตรงธีมในบางจังหวะ วัดแล้ว contrast ต่ำในโหมดมืด */
-    --tt-ink: light-dark(
-      color-mix(in oklch, var(--tt) 62%, black),
-      color-mix(in oklch, var(--tt) 40%, white)
+    background-color: light-dark(
+      color-mix(in oklch, var(--tt) 16%, var(--card)),
+      color-mix(in oklch, var(--tt) 30%, var(--card))
     );
-    background-color: color-mix(in oklch, var(--tt) 14%, var(--card));
-    border: 1px solid color-mix(in oklch, var(--tt) 32%, transparent);
-    color: var(--tt-ink);
+    color: var(--foreground);
     transition: background-color var(--dur-fast) var(--ease-out);
   }
   .tt-bar:hover {
-    background-color: color-mix(in oklch, var(--tt) 22%, var(--card));
+    background-color: light-dark(
+      color-mix(in oklch, var(--tt) 24%, var(--card)),
+      color-mix(in oklch, var(--tt) 40%, var(--card))
+    );
+  }
+  /* แถบเดียวกันในรูป PNG ของตาราง (timetable-image.tsx เป็น SVG ใช้ fill แทน background) — สูตรเดียวกับ .tt-bar */
+  .tt-img-bar {
+    fill: light-dark(
+      color-mix(in oklch, var(--tt) 16%, var(--card)),
+      color-mix(in oklch, var(--tt) 30%, var(--card))
+    );
+  }
+  .tt-bar[data-live] {
+    background-color: var(--foreground);
+    color: var(--background);
   }
   .roadmap .rm-edge,
   .roadmap .rm-node {

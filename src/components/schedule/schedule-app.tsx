@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { InfoIcon, RotateCwIcon, TriangleAlertIcon } from "lucide-react";
+import { DownloadIcon, InfoIcon, RotateCwIcon, TriangleAlertIcon } from "lucide-react";
 import { NoActiveTerms, TermSelect } from "@/components/planner/term-select";
 import { PlanShell, type PlanContext } from "@/components/shell/plan-shell";
 import { Button } from "@/components/ui/button";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { useSchedules } from "@/hooks/use-schedules";
+import { exportChartPng } from "@/lib/export-png";
 import { sectionKey, setSection } from "@/lib/plan/doc";
 import {
   buildTimetable,
@@ -17,9 +18,12 @@ import {
   termCourses,
 } from "@/lib/plan/schedule";
 import { savePlan } from "@/lib/plan/store";
+import { termLabelTh, toPlan } from "@/lib/plan/terms";
 import type { AcademicTerm } from "@/types/plan";
 import { CourseCard } from "./course-card";
+import { DownloadDialog } from "./download-dialog";
 import { Timetable, TimetableSkeleton } from "./timetable";
+import { TimetableImage } from "./timetable-image";
 
 // หน้าตารางเรียน (/schedule): วิชาที่กำลังเรียน/วางแผนไว้ในเทอมหนึ่ง → เลือกตอนเรียน → ตารางรายสัปดาห์ + ตรวจเวลาเรียน/สอบชน
 // เวลาเรียนดึงจาก CuGetReg ตอนเปิดหน้า ส่วนตอนเรียนที่เลือกเก็บในแผน (edits.sections) ส่งออกไปกับไฟล์ .json ได้
@@ -65,6 +69,8 @@ function TermSchedule({ doc, student, term }: Pick<PlanContext, "doc" | "student
   const cardRefs = useRef(new Map<string, HTMLElement>());
   // การ์ดที่เพิ่งกดจากแถบในตาราง — focus จากโค้ดหลังคลิกเมาส์ไม่ขึ้น focus-visible จึงต้องมีกรอบบอกเองว่าเลื่อนมาที่ใบไหน
   const [active, setActive] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const imageRef = useRef<SVGSVGElement>(null);
 
   const colorOf = (code: string) => colorVar(Math.max(0, codes.indexOf(code)));
   const nameOf = (code: string) => courses.find((c) => c.code === code)?.name ?? code;
@@ -88,6 +94,30 @@ function TermSchedule({ doc, student, term }: Pick<PlanContext, "doc" | "student
   );
 
   const credits = courses.reduce((s, c) => s + c.credits, 0);
+  const ready = !!data && data.term !== null && !loading && !error;
+  // วันสอบเชื่อได้เฉพาะเมื่อ CuGetReg มีข้อมูลของเทอมนี้เอง (ไม่ใช่ปีก่อนที่ใช้แทน)
+  const examsReliable = !!data && data.term === term;
+  const defaultEnd = useMemo(() => {
+    if (!examsReliable) return "";
+    const first = resolved.flatMap((r) => (r.schedule?.final ? [r.schedule.final.date] : [])).sort()[0];
+    if (!first) return "";
+    const [y, m, d] = first.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10); // วันก่อนสอบปลายภาควิชาแรก
+  }, [examsReliable, resolved]);
+
+  const savePng = async () => {
+    if (!imageRef.current) throw new Error("ตารางยังไม่พร้อม ลองใหม่อีกครั้ง");
+    const p = toPlan(term, doc.base.entryYear);
+    await exportChartPng(imageRef.current, {
+      filename: `owlplan-timetable-${term.replace("/", "-")}.png`,
+      title: `ตารางเรียน · ${p ? `${termLabelTh(p)} · ` : ""}${term}`,
+      subtitle: [
+        `${courses.length} วิชา · ${credits} หน่วยกิต`,
+        data?.term && data.term !== term ? `เวลาเรียนจาก ${data.term} (เทอมนี้ยังไม่ประกาศ)` : null,
+        "OwlPlan",
+      ].filter(Boolean).join(" · "),
+    });
+  };
   const unpicked = resolved.filter((r) => r.schedule && r.schedule.sections.length > 1 && !r.section);
   const missing = data ? resolved.filter((r) => !r.schedule) : [];
 
@@ -101,9 +131,36 @@ function TermSchedule({ doc, student, term }: Pick<PlanContext, "doc" | "student
 
   return (
     <>
-      <p className="text-sm text-muted-foreground">
-        {courses.length} วิชา · {credits} หน่วยกิต
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {courses.length} วิชา · {credits} หน่วยกิต
+        </p>
+        <Button variant="outline" size="sm" disabled={!ready} onClick={() => setDownloading(true)}>
+          <DownloadIcon />
+          ดาวน์โหลด
+        </Button>
+      </div>
+      {ready && (
+        <>
+          <DownloadDialog
+            // key: วันสุดท้ายตั้งต้นเปลี่ยนตามข้อมูลวันสอบ ให้ฟอร์มเริ่มใหม่ทุกครั้งที่เปิด
+            key={`${downloading}-${defaultEnd}`}
+            open={downloading}
+            onOpenChange={setDownloading}
+            term={term}
+            courses={resolved.map((r) => ({ code: r.course.code, name: r.course.name, section: r.section, schedule: r.schedule ?? null }))}
+            examsReliable={examsReliable}
+            defaultEnd={defaultEnd}
+            onPng={savePng}
+          />
+          {/* รูปสำหรับ PNG วาดนอกจอเฉพาะตอนหน้าต่างดาวน์โหลดเปิด */}
+          {downloading && (
+            <div aria-hidden className="pointer-events-none fixed top-0 -left-[10000px]">
+              <TimetableImage ref={imageRef} model={timetable} colorOf={colorOf} nameOf={nameOf} />
+            </div>
+          )}
+        </>
+      )}
 
       {error ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">
@@ -144,7 +201,13 @@ function TermSchedule({ doc, student, term }: Pick<PlanContext, "doc" | "student
               </Notice>
             )}
           </div>
-          <Timetable model={timetable} colorOf={colorOf} nameOf={nameOf} onPick={focusCard} />
+          <Timetable
+            model={timetable}
+            colorOf={colorOf}
+            nameOf={nameOf}
+            current={courses.some((c) => c.status === "enrolled")}
+            onPick={focusCard}
+          />
           {missing.length > 0 && (
             <p className="text-sm text-muted-foreground">ไม่พบใน CuGetReg: {missing.map((r) => r.course.code).join(", ")}</p>
           )}
