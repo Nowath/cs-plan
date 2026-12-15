@@ -87,6 +87,8 @@ bun run typecheck        # tsc --noEmit
   เอาวิชาออกจากช่องคือปุ่ม "ล้างวิชา" (`setFill(null)`) เท่านั้น
   · ตัวเลือก "ล้างหมด" (`TermTarget "all"`, ผู้ใช้สั่ง) ล้างทุก record ของเทอมนั้นรวมเกรด แต่วิชาที่เติมไว้ยังอยู่ — หน้าต่างเตือนจำนวนเกรดที่จะหายก่อนกด
   + GPA รายเทอม + ส่งออก/นำเข้า .json + บันทึก PNG
+  + แชร์แผนด้วย QR code/ลิงก์ (`share-dialog.tsx`, ผู้ใช้เลือกแทนการค้นหาเครื่องรอบๆ): แผนบีบอัด deflate-raw ฝังหลัง `#p1=` ของลิงก์ `/import`
+    (server ไม่ได้รับส่วนหลัง #) · `src/lib/plan/share.ts` (มีเทสต์) อ่านกลับผ่าน `parsePlanDoc()` · หน้า `/import` แสดงสรุปแล้วให้กดรับเอง · QR จาก lib `uqr` (dynamic import) ดำบนขาวเสมอ
 - **CI ตัดสินแล้ว** (บันทึกไว้หัว `src/app/globals.css`): สีและ dark mode ตามต้นแบบ, หัวข้อ Kanit, เนื้อหา Anuphan,
   ตัวละตินในผัง IBM Plex Sans · shadcn style `base-nova` (Base UI ไม่ใช่ Radix) ไอคอน `lucide-react`
   · theme 3 โหมดผ่าน `data-theme` บน `<html>` + สคริปต์ใน `<head>` (`src/lib/theme.ts`) **ไม่ใช้ next-themes**

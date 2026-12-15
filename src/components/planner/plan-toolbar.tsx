@@ -30,6 +30,7 @@ import { changeEntryYear, switchTemplate } from "@/lib/plan/doc";
 import { exportPlanFile, readPlanFile } from "@/lib/plan/file";
 import { savePlan } from "@/lib/plan/store";
 import type { PlanDoc } from "@/types/plan";
+import { ShareButton } from "./share-dialog";
 import { TemplateFields } from "./template-fields";
 
 // การกระทำระดับ "ทั้งแผน" อยู่ในแผงข้อมูลแผน ใช้ได้จากทุกหน้า (ผัง/ตารางเรียน)
@@ -52,6 +53,7 @@ export function PlanFileActions({ doc }: { doc: PlanDoc }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
+        <ShareButton doc={doc} />
         <Button variant="outline" onClick={() => fileRef.current?.click()}>
           <FileUpIcon />
           นำเข้า .json
