@@ -177,7 +177,9 @@ export function buildTimetable(items: { code: string; section: SectionInfo | nul
   };
 }
 
-export type ExamClash = { kind: "midterm" | "final"; date: string; codes: [string, string] };
+export type ExamKind = "midterm" | "final";
+/** certain = รู้เวลาทั้งคู่และซ้อนกันจริง · false = วันเดียวกันแต่มีวิชาที่ไม่ระบุเวลา จึงแค่ "อาจชน" */
+export type ExamClash = { kind: ExamKind; date: string; codes: [string, string]; certain: boolean };
 
 /**
  * สอบชนกัน: วันเดียวกันและช่วงเวลาซ้อนกัน — ถ้าวิชาไหนไม่ระบุเวลา ถือว่าวันเดียวกันคือ "อาจชน" ให้ไปเช็กเอง
@@ -194,14 +196,55 @@ export function examClashes(schedules: CourseSchedule[]): ExamClash[] {
         const a = exams[i].exam;
         const b = exams[j].exam;
         if (a.date !== b.date) continue;
-        const timed = a.start && a.end && b.start && b.end;
+        const timed = !!(a.start && a.end && b.start && b.end);
         if (timed && !overlaps(
           { start: toMinutes(a.start!), end: toMinutes(a.end!) },
           { start: toMinutes(b.start!), end: toMinutes(b.end!) },
         )) continue;
-        out.push({ kind, date: a.date, codes: [exams[i].code, exams[j].code] });
+        out.push({ kind, date: a.date, codes: [exams[i].code, exams[j].code], certain: timed });
       }
     }
   }
   return out;
+}
+
+export type ExamItem = {
+  code: string;
+  exam: ExamTime;
+  /** วิชาที่สอบชน/อาจชนกับวิชานี้ */
+  clashes: { code: string; certain: boolean }[];
+};
+export type ExamGroup = {
+  kind: ExamKind;
+  /** เรียงตามวันและเวลาสอบ · ไม่ระบุเวลาอยู่ท้ายของวันนั้น */
+  items: ExamItem[];
+  /** วิชาที่ CuGetReg ไม่มีวันสอบของช่วงนี้ (ไม่มีสอบ หรือยังไม่ประกาศ — แยกไม่ออก) */
+  missing: string[];
+};
+
+/** รายการสอบแยกกลางภาค/ปลายภาค ได้ครบสองช่วงเสมอ (หน้าเว็บต้องบอกได้ว่าช่วงไหนไม่มีวันสอบ) */
+export function buildExamGroups(schedules: CourseSchedule[]): { groups: ExamGroup[]; clashes: ExamClash[] } {
+  const clashes = examClashes(schedules);
+  const groups = (["midterm", "final"] as const).map((kind): ExamGroup => {
+    const items: ExamItem[] = [];
+    const missing: string[] = [];
+    for (const s of schedules) {
+      const exam = s[kind];
+      if (!exam) {
+        missing.push(s.courseNo);
+        continue;
+      }
+      items.push({
+        code: s.courseNo,
+        exam,
+        clashes: clashes
+          .filter((c) => c.kind === kind && c.codes.includes(s.courseNo))
+          .map((c) => ({ code: c.codes[0] === s.courseNo ? c.codes[1] : c.codes[0], certain: c.certain })),
+      });
+    }
+    const key = ({ code, exam }: ExamItem) => `${exam.date} ${exam.start ?? "99:99"} ${code}`;
+    items.sort((a, b) => key(a).localeCompare(key(b)));
+    return { kind, items, missing };
+  });
+  return { groups, clashes };
 }

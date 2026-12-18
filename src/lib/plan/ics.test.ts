@@ -14,7 +14,7 @@ const course = (over: Partial<IcsCourse> = {}): IcsCourse => ({
 });
 const NOW = new Date("2026-12-04T07:00:00Z");
 // 2026-08-12 เป็นวันพุธ
-const base = { term: "2569/1" as const, start: "2026-08-12", end: "2026-11-27", exams: true, now: NOW };
+const base = { term: "2569/1" as const, range: { start: "2026-08-12", end: "2026-11-27" }, exams: true, now: NOW };
 /** คลี่บรรทัดที่พับแล้วกลับเป็นบรรทัดเดียว */
 const unfold = (ics: string) => ics.replace(/\r\n /g, "");
 
@@ -66,7 +66,17 @@ describe("ไฟล์ปฏิทิน .ics", () => {
     expect(ics).not.toContain("�");
   });
 
+  test("ไม่มีช่วงวันเรียน = เฉพาะวันสอบ และ UID เดียวกับไฟล์ตารางเรียน", () => {
+    const courses = [course({ schedule: schedule({ midterm: { date: "2026-09-21", start: "08:30", end: "11:30" } }) })];
+    const only = buildIcs({ ...base, range: null, courses });
+    expect([only.classes, only.exams]).toEqual([0, 1]);
+    expect(unfold(only.ics)).toContain("X-WR-CALNAME:ตารางสอบ 2569/1");
+    const uid = "UID:2569-1-2301265-midterm@owlplan";
+    expect(only.ics).toContain(uid);
+    expect(buildIcs({ ...base, courses }).ics).toContain(uid);
+  });
+
   test("วันสุดท้ายก่อนวันเปิดเทอม = ผิด", () => {
-    expect(() => buildIcs({ ...base, start: "2026-11-27", end: "2026-08-12", courses: [] })).toThrow();
+    expect(() => buildIcs({ ...base, range: { start: "2026-11-27", end: "2026-08-12" }, courses: [] })).toThrow();
   });
 });

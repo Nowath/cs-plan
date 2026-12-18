@@ -9,7 +9,8 @@ import type { SlotActions } from "@/components/roadmap/slot-sheet";
 import { PlanShell, type PlanContext } from "@/components/shell/plan-shell";
 import { Button } from "@/components/ui/button";
 import { buildChart, summarize } from "@/lib/plan/build";
-import { setFill, setMove, setStatus } from "@/lib/plan/doc";
+import { setFill, setMove, setSplit, setStatus, splitLeft } from "@/lib/plan/doc";
+import { isSplittable, withSplits } from "@/lib/plan/split";
 import { savePlan } from "@/lib/plan/store";
 import { applyTermStatus } from "@/lib/plan/term-status";
 import { toPlan } from "@/lib/plan/terms";
@@ -31,13 +32,20 @@ function RoadmapPage({ doc, curriculum, template, student }: PlanContext) {
   const categories = useMemo(() => [...new Set(curriculum.slots.map((s) => s.category))], [curriculum]);
 
   const actions: SlotActions = {
-    fill: (slotId, course) => savePlan(setFill(doc, curriculum, slotId, course)),
+    fill: (slotId, course) => {
+      const next = setFill(doc, curriculum, slotId, course);
+      savePlan(next);
+      const rootId = curriculum.slots.find((s) => s.id === slotId)?.split?.rootId ?? slotId;
+      const root = withSplits(template.curriculum, next.edits.splits).slots.find((s) => s.id === rootId);
+      return root && isSplittable(root) ? splitLeft(next, root) : 0;
+    },
     status: (slotId, edit) => savePlan(setStatus(doc, curriculum, slotId, edit)),
     move: (slotId, term) => {
       const to = term ? toPlan(term, doc.base.entryYear) : null;
       if (term && !to) throw new Error("เทอมนี้อยู่นอก 4 ปีของหลักสูตร");
       savePlan(setMove(doc, curriculum, slotId, to));
     },
+    split: (rootId, parts) => savePlan(setSplit(doc, curriculum, rootId, parts)),
     term: (slots, term, target) => {
       const r = applyTermStatus(doc, curriculum, slots, term, target);
       if (r.changed) savePlan(r.doc);

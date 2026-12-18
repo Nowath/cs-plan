@@ -45,3 +45,6 @@ export const DAY_LABEL = {
 export const DAY_SHORT = {
   MO: "จ.", TU: "อ.", WE: "พ.", TH: "พฤ.", FR: "ศ.", SA: "ส.", SU: "อา.",
 } as const;
+
+export const EXAM_LABEL = { midterm: "สอบกลางภาค", final: "สอบปลายภาค" } as const;
+export const EXAM_SHORT = { midterm: "กลางภาค", final: "ปลายภาค" } as const;

@@ -75,37 +75,35 @@ const EXAM_LABEL = { midterm: "สอบกลางภาค", final: "สอ�
 export function buildIcs(opts: {
   term: AcademicTerm;
   courses: IcsCourse[];
-  /** วันเรียนวันแรก / วันเรียนวันสุดท้าย "YYYY-MM-DD" */
-  start: string;
-  end: string;
+  /** วันเรียนวันแรก / วันเรียนวันสุดท้าย "YYYY-MM-DD" · null = เฉพาะวันสอบ ไม่ใส่คาบเรียน (ไม่ต้องรู้ช่วงเปิดเทอม) */
+  range: { start: string; end: string } | null;
   /** ใส่วันสอบด้วยไหม — ปิดเมื่อวันสอบเป็นของปีก่อน (CuGetReg ยังไม่ประกาศเทอมนี้) */
   exams: boolean;
   now: Date;
 }): IcsResult {
-  const start = parseDate(opts.start);
-  const end = parseDate(opts.end);
-  if (end < start) throw new Error("วันสุดท้ายต้องไม่ก่อนวันเปิดเทอม");
+  const range = opts.range && { start: parseDate(opts.range.start), end: parseDate(opts.range.end) };
+  if (range && range.end < range.start) throw new Error("วันสุดท้ายต้องไม่ก่อนวันเปิดเทอม");
 
   const stamp = opts.now.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const uidBase = opts.term.replace("/", "-");
+  // UID ไม่ขึ้นกับว่าส่งออกแบบไหน: นำเข้าตารางสอบหลังตารางเรียน วันสอบเดิมถูกอัปเดต ไม่ขึ้นซ้ำ
   // UNTIL ต้องเป็น UTC เมื่อ DTSTART มี TZID: สิ้นวันสุดท้ายตามเวลาไทย (23:59:59 +07) = 16:59:59Z
-  const until = `${ymd(end)}T165959Z`;
   const events: string[][] = [];
   let classes = 0;
   let exams = 0;
 
   for (const c of opts.courses) {
-    c.section?.classes.forEach((cls, i) => {
+    if (range) c.section?.classes.forEach((cls, i) => {
       if (!cls.day || !cls.start || !cls.end) return; // ไม่มีวัน/เวลา วางในปฏิทินไม่ได้ (เหมือนในตาราง)
-      const first = firstOnOrAfter(start, cls.day);
-      if (first > end) return;
+      const first = firstOnOrAfter(range.start, cls.day);
+      if (first > range.end) return;
       const where = [cls.building, cls.room].filter(Boolean).join(" ");
       events.push([
         `UID:${uidBase}-${c.code}-${c.section!.sectionNo}-${i}@owlplan`,
         `DTSTAMP:${stamp}`,
         `DTSTART;TZID=${TZ}:${ymd(first)}T${hm(cls.start)}`,
         `DTEND;TZID=${TZ}:${ymd(first)}T${hm(cls.end)}`,
-        `RRULE:FREQ=WEEKLY;UNTIL=${until}`,
+        `RRULE:FREQ=WEEKLY;UNTIL=${ymd(range.end)}T165959Z`,
         `SUMMARY:${text(`${c.name} (${cls.type})`)}`,
         ...(where ? [`LOCATION:${text(where)}`] : []),
         `DESCRIPTION:${text(`${c.code} ตอน ${c.section!.sectionNo}`)}`,
@@ -139,7 +137,7 @@ export function buildIcs(opts: {
     "PRODID:-//OwlPlan//Timetable//TH",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:${text(`ตารางเรียน ${opts.term}`)}`,
+    `X-WR-CALNAME:${text(`${range ? "ตารางเรียน" : "ตารางสอบ"} ${opts.term}`)}`,
     `X-WR-TIMEZONE:${TZ}`,
     ...VTIMEZONE,
     ...events.flatMap((e) => ["BEGIN:VEVENT", ...e, "END:VEVENT"]),

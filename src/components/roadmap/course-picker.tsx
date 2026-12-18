@@ -159,9 +159,14 @@ function Results({
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-chart font-semibold">{c.courseNo}</span>
                   <span className="text-sm text-muted-foreground">{c.credit} หน่วยกิต</span>
-                  {c.credit !== info.credits && (
-                    <span className="text-sm text-warn">ช่องนี้ {info.credits} หน่วยกิต</span>
-                  )}
+                  {/* ช่องเสรีแบ่งเองตามวิชา: เล็กกว่าไม่ใช่ปัญหา เตือนเฉพาะที่ใหญ่เกินที่ว่าง */}
+                  {info.split
+                    ? c.credit > info.split.room && (
+                        <span className="text-sm text-warn">ช่องนี้เหลือ {info.split.room} หน่วยกิต</span>
+                      )
+                    : c.credit !== info.credits && (
+                        <span className="text-sm text-warn">ช่องนี้ {info.credits} หน่วยกิต</span>
+                      )}
                   {c.genEdType !== "NO" && <Badge variant="outline">GE {GEN_ED_LABEL[c.genEdType]}</Badge>}
                   {taken && <Badge variant="secondary">อยู่ในแผนแล้ว</Badge>}
                   {isCurrent && <Badge variant="secondary">อยู่ในช่องนี้</Badge>}

@@ -16,6 +16,7 @@ import { curriculumFor, templateFor } from "@/data";
 import { usePlan } from "@/hooks/use-plan";
 import { applyEdits, placedTerm, summarize, yearProgress } from "@/lib/plan/build";
 import { termCourses } from "@/lib/plan/schedule";
+import { withSplits } from "@/lib/plan/split";
 import { isStorageAvailable } from "@/lib/plan/store";
 import { termLabelTh, toPlan } from "@/lib/plan/terms";
 import { cn } from "@/lib/utils";
@@ -71,7 +72,11 @@ const MAIN =
 
 function Loaded({ doc, children }: { doc: PlanDoc; children: (ctx: PlanContext) => ReactNode }) {
   const template = templateFor(doc.base.curriculumId)!;
-  const curriculum = curriculumFor(doc.base.curriculumId);
+  // หลักสูตรของผู้ใช้คนนี้: ช่องเสรีที่แบ่งไว้กลายเป็นหลายช่อง ทุกหน้าใช้ตัวนี้
+  const curriculum = useMemo(
+    () => withSplits(curriculumFor(doc.base.curriculumId), doc.edits.splits),
+    [doc.base.curriculumId, doc.edits.splits],
+  );
   // doc เป็น object ใหม่ทุกครั้งที่บันทึก ตัวเดิมถ้าไม่เปลี่ยน → คำนวณใหม่เฉพาะตอนแผนเปลี่ยน
   const student = useMemo(() => applyEdits(doc.base, doc.edits, curriculum), [doc, curriculum]);
   const ctx = { doc, curriculum, template, student };

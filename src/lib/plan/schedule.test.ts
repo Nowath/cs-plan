@@ -3,6 +3,7 @@ import type { ClassTime, CourseSchedule, SectionInfo } from "@/lib/cugetreg";
 import type { Student } from "@/types/plan";
 import { emptyDoc, parsePlanDoc, setSection } from "./doc";
 import {
+  buildExamGroups,
   buildTimetable,
   defaultScheduleTerm,
   examClashes,
@@ -80,8 +81,30 @@ describe("examClashes", () => {
       course("C", [], { midterm: afternoon }),
     ]);
     expect(r).toEqual([
-      { kind: "midterm", date: "2026-03-02", codes: ["A", "B"] },
-      { kind: "final", date: "2026-05-01", codes: ["A", "B"] },
+      { kind: "midterm", date: "2026-03-02", codes: ["A", "B"], certain: true },
+      { kind: "final", date: "2026-05-01", codes: ["A", "B"], certain: false },
+    ]);
+  });
+});
+
+describe("ตารางสอบ", () => {
+  test("เรียงตามวันเวลา บอกวิชาที่ชน และแยกวิชาที่ไม่มีวันสอบ", () => {
+    const { groups: [mid, fin] } = buildExamGroups([
+      course("A", [], { midterm: { date: "2026-03-03", start: "08:30", end: "11:30" } }),
+      course("C", [], { midterm: { date: "2026-03-02", start: "11:00", end: "18:30" } }),
+      course("B", [], { midterm: { date: "2026-03-02", start: "08:30", end: "11:30" } }),
+      course("E", [], { final: { date: "2026-05-01", start: null, end: null } }),
+      course("F", [], { final: { date: "2026-05-01", start: "09:00", end: "12:00" } }),
+    ]);
+    expect(mid.items.map((i) => [i.code, i.clashes])).toEqual([
+      ["B", [{ code: "C", certain: true }]],
+      ["C", [{ code: "B", certain: true }]],
+      ["A", []],
+    ]);
+    expect(mid.missing).toEqual(["E", "F"]);
+    expect(fin.items.map((i) => [i.code, i.clashes])).toEqual([
+      ["F", [{ code: "E", certain: false }]],
+      ["E", [{ code: "F", certain: false }]],
     ]);
   });
 });

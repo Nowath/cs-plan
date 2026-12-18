@@ -59,7 +59,7 @@ export function DownloadDialog({
   };
 
   const ics = () => {
-    const { ics, classes, exams } = buildIcs({ term, courses, start, end, exams: examsReliable, now: new Date() });
+    const { ics, classes, exams } = buildIcs({ term, courses, range: { start, end }, exams: examsReliable, now: new Date() });
     if (classes + exams === 0) {
       toast.error("ไม่มีคาบเรียนหรือวันสอบให้ใส่ในปฏิทิน");
       return;

@@ -10,6 +10,7 @@ import type {
   Student,
   StudentEdits,
 } from "@/types/plan";
+import { isSplittable } from "./split";
 import { sameTerm, termIndex, termKey, termLabel, termLabelTh, toAcademic, toPlan } from "./terms";
 
 // แปลง หลักสูตร + ประวัตินิสิต + การแก้จากหน้าเว็บ → โมเดลผังที่วาดได้ทันที
@@ -275,6 +276,17 @@ export type SlotInfo = {
   edited: { fill: boolean; status: boolean; move: boolean };
   /** ย้ายช่องไปเทอมอื่นได้ (ไม่ใช่สหกิจ/ฝึกงานที่ผูกกับช่วงในผัง) */
   movable: boolean;
+  /** ช่องเสรี แบ่งตามวิชาที่เลือกได้ · null = แบ่งไม่ได้ */
+  split: {
+    rootId: string;
+    total: number;
+    /** การแบ่งตอนนี้ · null = ยังไม่แบ่ง */
+    parts: number[] | null;
+    /** ยังไม่มีวิชาในส่วนไหนเลย — วางโครงการแบ่งล่วงหน้าเองได้ */
+    empty: boolean;
+    /** หน่วยกิตที่วิชาในกล่องนี้ใช้ได้: ของกล่องเอง + กล่องว่างของช่องเดียวกัน */
+    room: number;
+  } | null;
   /** base (แผนตั้งต้น/ไฟล์ที่นำเข้า) มี record ของช่องนี้ — ปุ่มคืนค่าเดิมจะกลับไปที่ค่านั้น */
   fromBase: boolean;
 };
@@ -388,7 +400,9 @@ export function buildChart(curriculum: Curriculum, student: Student, meta?: Char
   const placed = new Map<string, { col: number; row: number }>();
   const termOf = new Map(curriculum.slots.map((s) => [s.id, placedTerm(s, student)]));
   const moved = (s: Slot) => !sameTerm(termOf.get(s.id)!, s.term);
-  for (const slot of [...curriculum.slots].sort((a, b) => Number(moved(a)) - Number(moved(b)))) {
+  // ส่วนที่แบ่งเพิ่มจากช่องเสรีไม่มีแถวของตัวเองในผังของภาค วางทีหลังด้วย ไม่งั้นไปแย่งแถวของกล่องอื่น
+  const late = (s: Slot) => Number(moved(s) || (!!s.split && s.split.rootId !== s.id));
+  for (const slot of [...curriculum.slots].sort((a, b) => late(a) - late(b))) {
     const col = colOf(termOf.get(slot.id)!);
     const want = effectiveRow(slot, student);
     let row = want;
@@ -403,6 +417,20 @@ export function buildChart(curriculum: Curriculum, student: Student, meta?: Char
   }
 
   const baseHas = (slotId: string) => !!meta?.base.enrollments.some((e) => e.fillsSlot === slotId);
+
+  const hasCourse = (s: Slot) => !!primaryRecord(student.enrollments, s.id) || heldOf.has(s.id);
+  const splitInfo = (slot: Slot): SlotInfo["split"] => {
+    if (!isSplittable(slot)) return null;
+    const rootId = slot.split?.rootId ?? slot.id;
+    const siblings = curriculum.slots.filter((s) => (s.split?.rootId ?? s.id) === rootId);
+    return {
+      rootId,
+      total: siblings.reduce((sum, s) => sum + s.credits, 0),
+      parts: slot.split?.parts ?? null,
+      empty: !siblings.some(hasCourse),
+      room: siblings.filter((s) => s.id === slot.id || !hasCourse(s)).reduce((sum, s) => sum + s.credits, 0),
+    };
+  };
 
   const nodes: ChartNode[] = [];
   for (const slot of curriculum.slots) {
@@ -439,9 +467,11 @@ export function buildChart(curriculum: Curriculum, student: Student, meta?: Char
       line2 = clip(`${shortSlot(slot.name)} · ${held.name}`, 19);
       title = `${slot.name}: ${held.code} ${held.name} (ยังไม่ได้ตั้งสถานะ)`;
     } else {
+      // กล่องที่เหลือจากวิชาที่เลือกไปแล้ว: บอกว่าทำไมถึงมีกล่องนี้โผล่มา
+      const leftover = !!slot.split && !splitInfo(slot)!.empty;
       line1 = `${slot.name} (${slot.credits})`;
-      line2 = null;
-      title = `${slot.name} ยังไม่ได้เลือกวิชา`;
+      line2 = leftover ? `เหลือ ${slot.credits} หน่วยกิต` : null;
+      title = `${slot.name} ${leftover ? `เหลืออีก ${slot.credits} หน่วยกิต ` : ""}ยังไม่ได้เลือกวิชา`;
     }
 
     nodes.push({
@@ -487,6 +517,7 @@ export function buildChart(curriculum: Curriculum, student: Student, meta?: Char
           move: !!meta && slot.id in (meta.edits.moves ?? {}),
         },
         movable: !slot.registerTerm,
+        split: splitInfo(slot),
         fromBase: baseHas(slot.id),
       },
     });

@@ -36,6 +36,8 @@ export type Slot = {
   registerTerm?: PlanTerm;
   /** ช่องในกลุ่มเดียวกันเลือกเรียนอย่างน้อย 1 (เช่น Indiv II / CS Research II ของเกียรตินิยม) — นับหน่วยกิตกลุ่มละครั้ง */
   choiceGroup?: string;
+  /** ช่องนี้เป็นส่วนหนึ่งของช่องเสรีที่ผู้ใช้แบ่ง (withSplits() ใส่ให้ ไม่มีในไฟล์หลักสูตร) · parts = หน่วยกิตทุกส่วน */
+  split?: { rootId: string; parts: number[] };
 };
 
 export type Edge = { from: string; to: string; kind: "prereq" | "coreq" };
@@ -109,6 +111,11 @@ export type StudentEdits = {
    * optional: ไฟล์ที่ส่งออกก่อนมีฟีเจอร์นี้ไม่มี field นี้
    */
   moves?: Record<string, PlanTerm>;
+  /**
+   * ช่องเสรีที่แบ่งเป็นหลายวิชา: Slot.id ตามหลักสูตร → หน่วยกิตของแต่ละส่วน เช่น { "free-1": [2, 1] }
+   * ส่วนแรกใช้ id เดิม ส่วนถัดไปเป็น "free-1.2", "free-1.3" · optional: ไฟล์เก่าไม่มี field นี้
+   */
+  splits?: Record<string, number[]>;
 };
 
 /**

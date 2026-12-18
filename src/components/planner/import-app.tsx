@@ -12,6 +12,7 @@ import { curriculumFor, templateFor } from "@/data";
 import { usePlan } from "@/hooks/use-plan";
 import { applyEdits, summarize } from "@/lib/plan/build";
 import { readSharedPlan } from "@/lib/plan/share";
+import { withSplits } from "@/lib/plan/split";
 import { savePlan } from "@/lib/plan/store";
 import { yearNow } from "@/lib/plan/terms";
 import type { PlanDoc } from "@/types/plan";
@@ -92,7 +93,7 @@ export function ImportApp() {
 
 function PlanSummary({ doc }: { doc: PlanDoc }) {
   const { template, sum, counts } = useMemo(() => {
-    const curriculum = curriculumFor(doc.base.curriculumId);
+    const curriculum = withSplits(curriculumFor(doc.base.curriculumId), doc.edits.splits);
     const student = applyEdits(doc.base, doc.edits, curriculum);
     const by = (s: string) => student.enrollments.filter((e) => e.status === s).length;
     return {

@@ -8,11 +8,13 @@ import type {
   PickedCourse,
   PlanDoc,
   PlanTerm,
+  Slot,
   StatusEdit,
   Student,
 } from "@/types/plan";
-import { effectiveTerm, isFillable } from "./build";
+import { applyEdits, effectiveTerm, isFillable, placedTerm } from "./build";
 import { GRADES_FOR } from "./labels";
+import { isSplittable, partId, partsFor, validParts, withSplits } from "./split";
 import { ACADEMIC_TERM_RE, sameTerm, toPlan } from "./terms";
 
 // การแก้แผนทั้งหมดเป็น pure function บน PlanDoc (คืน doc ใหม่ ไม่แก้ของเดิม)
@@ -54,7 +56,79 @@ export function setFill(doc: PlanDoc, curriculum: Curriculum, slotId: string, co
     // ไม่มีวิชาแล้ว สถานะ/เกรดที่ตั้งไว้ก็ไม่มีความหมาย ถ้าค้างไว้จะไปติดกับวิชาใหม่ที่เลือกทีหลัง
     delete status[slotId];
   }
-  return touch(doc, { edits: { ...doc.edits, fills, status } });
+  const next = touch(doc, { edits: { ...doc.edits, fills, status } });
+  return isSplittable(slot) ? rebalanceSplit(doc, next, curriculum, slot, course) : next;
+}
+
+/** ช่องนี้มีวิชาอยู่ไหม — รวมวิชาที่ล้างสถานะไว้ และประวัติตก/ถอนที่ยังผูกกับช่อง */
+const isOccupied = (doc: PlanDoc, slotId: string) => {
+  const fill = doc.edits.fills[slotId];
+  return !!fill || doc.base.enrollments.some((e) => e.fillsSlot === slotId && !(fill === null && isCurrentAttempt(e)));
+};
+
+const partsOf = (slot: Slot) => {
+  const rootId = slot.split?.rootId ?? slot.id;
+  return (slot.split?.parts ?? [slot.credits]).map((credits, i) => ({ id: partId(rootId, i), credits }));
+};
+
+/** หน่วยกิตที่ยังว่างในช่องเสรีนี้ รวมทุกส่วน */
+export const splitLeft = (doc: PlanDoc, slot: Slot) =>
+  partsOf(slot).filter((p) => !isOccupied(doc, p.id)).reduce((sum, p) => sum + p.credits, 0);
+
+/**
+ * แบ่งช่องเสรีเองตามวิชาที่เลือก (ผู้ใช้เลือกแบบนี้แทนการกดแบ่งก่อน):
+ * วิชาเล็กกว่าช่อง → ที่เหลือเป็นกล่องว่างกล่องเดียว · วิชาใหญ่กว่า → ดึงจากกล่องว่าง · ล้างวิชา → รวมกลับกับกล่องว่าง
+ * before = แผนก่อนเติม ใช้หาเทอมที่ช่องอยู่ ให้กล่องที่เหลือเริ่มเทอมเดียวกัน
+ */
+function rebalanceSplit(before: PlanDoc, doc: PlanDoc, curriculum: Curriculum, slot: Slot, course: PickedCourse | null): PlanDoc {
+  const rootId = slot.split?.rootId ?? slot.id;
+  const parts = partsOf(slot);
+  // หน่วยกิตพอดีช่อง: คงการแบ่งที่ผู้ใช้วางไว้ล่วงหน้า · 0 หรือเศษหน่วยกิตแบ่งเป็นกล่องไม่ได้
+  if (course && (course.credits === slot.credits || course.credits < 1 || !Number.isInteger(course.credits))) return doc;
+
+  const empty = parts.filter((p) => (course ? p.id !== slot.id : true) && !isOccupied(doc, p.id));
+  const pool = empty.reduce((sum, p) => sum + p.credits, 0) + (course ? slot.credits : 0);
+  // วิชาใหญ่กว่าที่ว่างทั้งหมด: ยอมให้ลงได้เหมือนช่องอื่น แต่ขนาดช่องได้เท่าที่มี ผลรวมของหมวดต้องไม่เปลี่ยน
+  const take = course ? Math.min(course.credits, pool) : 0;
+  const rest = pool - take;
+
+  const keep: { id: string | null; credits: number }[] = [];
+  for (const p of parts) {
+    if (course && p.id === slot.id) keep.push({ id: p.id, credits: take });
+    else if (!empty.includes(p)) keep.push(p);
+    else if (p === empty[0] && rest > 0) keep.push({ id: p.id, credits: rest });
+  }
+  if (!empty.length && rest > 0) keep.push({ id: null, credits: rest });
+
+  // id ของส่วนเป็นลำดับ ตัดกล่องตรงกลางออกแล้วตัวหลังต้องเลื่อน id ตาม พร้อมวิชา/เกรด/เทอมของมัน
+  const renamed = new Map(keep.flatMap((p, i) => (p.id ? [[p.id, partId(rootId, i)] as const] : [])));
+  const mine = new Set(parts.map((p) => p.id));
+  const remap = <T,>(rec: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(
+      Object.entries(rec).flatMap(([id, v]) => {
+        if (!mine.has(id)) return [[id, v]];
+        const to = renamed.get(id);
+        return to ? [[to, v]] : [];
+      }),
+    );
+  const moves = remap(doc.edits.moves ?? {});
+  if (!empty.length && rest > 0) {
+    const at = placedTerm(slot, applyEdits(before.base, before.edits, curriculum));
+    if (!sameTerm(at, slot.term)) moves[partId(rootId, keep.length - 1)] = { year: at.year, sem: at.sem };
+  }
+  const splits = { ...doc.edits.splits };
+  if (keep.length > 1) splits[rootId] = keep.map((p) => p.credits);
+  else delete splits[rootId];
+  return touch(doc, {
+    base: {
+      ...doc.base,
+      enrollments: doc.base.enrollments.map((e) => {
+        const to = e.fillsSlot ? renamed.get(e.fillsSlot) : undefined;
+        return to && to !== e.fillsSlot ? { ...e, fillsSlot: to } : e;
+      }),
+    },
+    edits: { ...doc.edits, fills: remap(doc.edits.fills), status: remap(doc.edits.status), moves, splits },
+  });
 }
 
 /** ตั้งสถานะ/เกรด/เทอม · null = คืนค่าตาม base */
@@ -98,11 +172,54 @@ export function setMove(doc: PlanDoc, curriculum: Curriculum, slotId: string, to
 }
 
 /**
+ * แบ่งช่องเสรีเป็นหลายวิชา (หรือแบ่งใหม่) · null = รวมกลับเป็นช่องเดียว
+ * ส่วนที่จะหายไปต้องไม่มีวิชาอยู่ — ไม่ลบให้เงียบๆ เพราะอาจมีเกรดติดไปด้วย
+ */
+export function setSplit(doc: PlanDoc, curriculum: Curriculum, rootId: string, parts: number[] | null): PlanDoc {
+  const slot = curriculum.slots.find((s) => s.id === rootId);
+  if (!slot || !isSplittable(slot)) throw new Error("ช่องนี้แบ่งหน่วยกิตไม่ได้");
+  const oldCount = slot.split?.parts.length ?? 1;
+  const total = slot.split?.parts.reduce((a, b) => a + b, 0) ?? slot.credits;
+  if (parts && (!validParts(parts) || parts.reduce((a, b) => a + b, 0) !== total)) {
+    throw new Error(`หน่วยกิตที่แบ่งต้องรวมกันได้ ${total}`);
+  }
+  const count = parts?.length ?? 1;
+  const student = applyEdits(doc.base, doc.edits, curriculum);
+  const moves = { ...doc.edits.moves };
+  const status = { ...doc.edits.status };
+  const fills = { ...doc.edits.fills };
+
+  for (let i = count; i < oldCount; i++) {
+    const id = partId(rootId, i);
+    const code = fills[id]?.code ?? student.enrollments.find((e) => e.fillsSlot === id)?.code;
+    if (code) {
+      const name = curriculum.slots.find((s) => s.id === id)?.name ?? id;
+      throw new Error(`${name} ยังมีวิชา ${code} อยู่ ล้างวิชาออกก่อนแล้วค่อยรวมช่อง`);
+    }
+    delete moves[id];
+    delete status[id];
+    delete fills[id];
+  }
+  // ส่วนใหม่เริ่มที่เทอมเดียวกับช่องเดิม (ซึ่งอาจถูกย้ายมาแล้ว) แล้วแยกย้ายเองได้ทีหลัง
+  const at = placedTerm(slot, student);
+  for (let i = oldCount; i < count; i++) {
+    if (!sameTerm(at, slot.term)) moves[partId(rootId, i)] = { year: at.year, sem: at.sem };
+  }
+
+  const splits = { ...doc.edits.splits };
+  const credits = fills[rootId]?.credits ?? student.enrollments.find((e) => e.fillsSlot === rootId)?.credits;
+  if (parts) splits[rootId] = partsFor(parts, credits);
+  else delete splits[rootId];
+  return touch(doc, { edits: { ...doc.edits, fills, status, moves, splits } });
+}
+
+/**
  * เปลี่ยน template: ประวัติการลงเรียนเก็บไว้ทั้งหมด (ยังนับ GPA) แต่การผูกกับช่องที่ไม่มีในแผนใหม่ต้องตัดออก
  * ช่องที่มีรหัสวิชาเหมือนกันใช้ id เดียวกัน (= รหัสวิชา) จึงย้ายข้ามแผนได้เอง
  */
 export function switchTemplate(doc: PlanDoc, next: Curriculum): { doc: PlanDoc; dropped: number } {
-  const ids = new Set(next.slots.map((s) => s.id));
+  // ช่องเสรีที่แบ่งไว้ตามไปด้วย ถ้าแผนใหม่มีช่องเดียวกัน
+  const ids = new Set(withSplits(next, doc.edits.splits).slots.map((s) => s.id));
   let dropped = 0;
   const enrollments = doc.base.enrollments.map((e) => {
     if (!e.fillsSlot || ids.has(e.fillsSlot)) return e;
@@ -256,6 +373,10 @@ export function parsePlanDoc(raw: unknown): { ok: true; doc: PlanDoc } | { ok: f
   ) {
     return fail("ตอนเรียนที่เลือกในไฟล์ผิดรูปแบบ");
   }
+  const splits = edits.splits ?? {};
+  if (!isObj(splits) || !Object.entries(splits).every(([k, v]) => isStr(k, 40) && validParts(v))) {
+    return fail("การแบ่งช่องเสรีในไฟล์ผิดรูปแบบ");
+  }
   const moves = edits.moves ?? {};
   if (!isObj(moves) || !Object.entries(moves).every(([k, v]) => isStr(k, 40) && validPlanTerm(v))) {
     return fail("การย้ายช่องในไฟล์ผิดรูปแบบ");
@@ -270,6 +391,7 @@ export function parsePlanDoc(raw: unknown): { ok: true; doc: PlanDoc } | { ok: f
         status: edits.status as PlanDoc["edits"]["status"],
         sections: sections as Record<string, string>,
         moves: moves as Record<string, PlanTerm>,
+        splits: splits as Record<string, number[]>,
       },
       updatedAt: isStr(raw.updatedAt, 40) ? raw.updatedAt : new Date().toISOString(),
     },
