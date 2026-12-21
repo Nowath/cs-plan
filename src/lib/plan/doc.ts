@@ -60,10 +60,15 @@ export function setFill(doc: PlanDoc, curriculum: Curriculum, slotId: string, co
   return isSplittable(slot) ? rebalanceSplit(doc, next, curriculum, slot, course) : next;
 }
 
+const hasHistory = (doc: PlanDoc, slotId: string) => !!doc.edits.history?.some((e) => e.fillsSlot === slotId);
+
 /** ช่องนี้มีวิชาอยู่ไหม — รวมวิชาที่ล้างสถานะไว้ และประวัติตก/ถอนที่ยังผูกกับช่อง */
 const isOccupied = (doc: PlanDoc, slotId: string) => {
   const fill = doc.edits.fills[slotId];
-  return !!fill || doc.base.enrollments.some((e) => e.fillsSlot === slotId && !(fill === null && isCurrentAttempt(e)));
+  return (
+    !!fill || hasHistory(doc, slotId) ||
+    doc.base.enrollments.some((e) => e.fillsSlot === slotId && !(fill === null && isCurrentAttempt(e)))
+  );
 };
 
 const partsOf = (slot: Slot) => {
@@ -119,16 +124,33 @@ function rebalanceSplit(before: PlanDoc, doc: PlanDoc, curriculum: Curriculum, s
   const splits = { ...doc.edits.splits };
   if (keep.length > 1) splits[rootId] = keep.map((p) => p.credits);
   else delete splits[rootId];
+  const relink = (e: Enrollment): Enrollment => {
+    const to = e.fillsSlot ? renamed.get(e.fillsSlot) : undefined;
+    return to && to !== e.fillsSlot ? { ...e, fillsSlot: to } : e;
+  };
   return touch(doc, {
-    base: {
-      ...doc.base,
-      enrollments: doc.base.enrollments.map((e) => {
-        const to = e.fillsSlot ? renamed.get(e.fillsSlot) : undefined;
-        return to && to !== e.fillsSlot ? { ...e, fillsSlot: to } : e;
-      }),
-    },
-    edits: { ...doc.edits, fills: remap(doc.edits.fills), status: remap(doc.edits.status), moves, splits },
+    base: { ...doc.base, enrollments: doc.base.enrollments.map(relink) },
+    edits: { ...doc.edits, ...(doc.edits.history && { history: doc.edits.history.map(relink) }), fills: remap(doc.edits.fills), status: remap(doc.edits.status), moves, splits },
   });
+}
+
+/**
+ * ประวัติตก/ถอนหลังตั้งสถานะใหม่ของช่อง
+ * ลงใหม่ในเทอมหลัง → ครั้งที่ตก/ถอนต้องอยู่ต่อ (F นับใน GPAX ทุกครั้งที่ลง) · เทอมเดิมหรือก่อนหน้า = แก้ที่กรอกผิด แทนของเดิม
+ * สถานะและเกรดเหมือนเดิมแต่เทอมเปลี่ยน ก็คือแก้เทอมที่กรอกผิด ไม่ใช่ตกซ้ำ (ตกซ้ำผ่าน "กำลังเรียน" ก่อน)
+ */
+function historyAfter(doc: PlanDoc, curriculum: Curriculum, slotId: string, edit: StatusEdit | null): Enrollment[] {
+  const all = doc.edits.history ?? [];
+  if (!edit) return all.filter((e) => e.fillsSlot !== slotId); // คืนค่าเดิม = ทิ้งทุกอย่างที่แก้จากเว็บของช่องนี้
+  const kept = all.filter((e) => !(e.fillsSlot === slotId && e.term === edit.term));
+  const old = doc.edits.status[slotId];
+  if (!old || (old.status !== "failed" && old.status !== "withdrawn")) return kept;
+  if (edit.status === "none" || edit.term <= old.term) return kept;
+  if (edit.status === old.status && edit.grade === old.grade) return kept;
+  const past = applyEdits(doc.base, doc.edits, curriculum).enrollments.find(
+    (e) => e.fillsSlot === slotId && e.term === old.term && e.status === old.status,
+  );
+  return past ? [...kept, past] : kept;
 }
 
 /** ตั้งสถานะ/เกรด/เทอม · null = คืนค่าตาม base */
@@ -139,7 +161,7 @@ export function setStatus(doc: PlanDoc, curriculum: Curriculum, slotId: string, 
     if (!validStatusEdit(edit)) throw new Error("สถานะ เกรด หรือเทอมไม่ถูกต้อง");
     const fill = doc.edits.fills[slotId];
     const hasCourse =
-      !!slot.code || !!fill || (fill !== null && doc.base.enrollments.some((e) => e.fillsSlot === slotId));
+      !!slot.code || !!fill || hasHistory(doc, slotId) || (fill !== null && doc.base.enrollments.some((e) => e.fillsSlot === slotId));
     if (!hasCourse) throw new Error("ช่องนี้ยังไม่มีวิชา เลือกวิชาก่อน");
   }
   // "ยังไม่ลง" เอาแค่สถานะออก วิชาที่เติมในช่องว่างยังอยู่ (ผู้ใช้เลือก: ล้างทั้งเทอมแล้วไม่ต้องค้นวิชาใหม่)
@@ -147,7 +169,8 @@ export function setStatus(doc: PlanDoc, curriculum: Curriculum, slotId: string, 
   const status = { ...doc.edits.status };
   if (edit) status[slotId] = edit;
   else delete status[slotId];
-  let next = touch(doc, { edits: { ...doc.edits, status } });
+  const history = historyAfter(doc, curriculum, slotId, edit);
+  let next = touch(doc, { edits: { ...doc.edits, status, ...((doc.edits.history || history.length > 0) && { history }) } });
   // ช่องว่างที่เคยวางไว้เทอมไหน ให้กล่องรออยู่เทอมนั้นต่อ (ผ่าน moves) — ไม่งั้นพอไม่มี record
   // กล่องเด้งกลับเทอมตามผังของภาค ซึ่งมักเป็นเทอมที่ผ่านไปแล้วและขึ้น "ค้าง"
   const at = edit?.status === "none" && !slot.code && !slot.registerTerm ? toPlan(edit.term, doc.base.entryYear) : null;
@@ -221,11 +244,12 @@ export function switchTemplate(doc: PlanDoc, next: Curriculum): { doc: PlanDoc; 
   // ช่องเสรีที่แบ่งไว้ตามไปด้วย ถ้าแผนใหม่มีช่องเดียวกัน
   const ids = new Set(withSplits(next, doc.edits.splits).slots.map((s) => s.id));
   let dropped = 0;
-  const enrollments = doc.base.enrollments.map((e) => {
+  const unlink = (e: Enrollment): Enrollment => {
     if (!e.fillsSlot || ids.has(e.fillsSlot)) return e;
     dropped++;
     return { ...e, fillsSlot: undefined };
-  });
+  };
+  const enrollments = doc.base.enrollments.map(unlink);
   const keep = <T,>(rec: Record<string, T>) => {
     const out: Record<string, T> = {};
     for (const [k, v] of Object.entries(rec)) {
@@ -249,6 +273,7 @@ export function switchTemplate(doc: PlanDoc, next: Curriculum): { doc: PlanDoc; 
         fills: keep(doc.edits.fills),
         status: keep(doc.edits.status),
         ...(doc.edits.moves && { moves: keep(doc.edits.moves) }),
+        ...(doc.edits.history && { history: doc.edits.history.map(unlink) }),
       },
     }),
     dropped,
@@ -279,7 +304,12 @@ export function changeEntryYear(doc: PlanDoc, entryYear: number, moveRecords: bo
     : undefined;
   return touch(doc, {
     base: { ...doc.base, entryYear, enrollments: doc.base.enrollments.map((e) => ({ ...e, term: shift(e.term) })) },
-    edits: { ...doc.edits, status, ...(sections && { sections }) },
+    edits: {
+      ...doc.edits,
+      status,
+      ...(sections && { sections }),
+      ...(doc.edits.history && { history: doc.edits.history.map((e) => ({ ...e, term: shift(e.term) })) }),
+    },
   });
 }
 
@@ -381,6 +411,13 @@ export function parsePlanDoc(raw: unknown): { ok: true; doc: PlanDoc } | { ok: f
   if (!isObj(moves) || !Object.entries(moves).every(([k, v]) => isStr(k, 40) && validPlanTerm(v))) {
     return fail("การย้ายช่องในไฟล์ผิดรูปแบบ");
   }
+  const history = edits.history ?? [];
+  if (
+    !Array.isArray(history) ||
+    !history.every((e) => validEnrollment(e) && (e.status === "failed" || e.status === "withdrawn"))
+  ) {
+    return fail("ประวัติตก/ถอนในไฟล์ผิดรูปแบบ");
+  }
   return {
     ok: true,
     doc: {
@@ -392,6 +429,7 @@ export function parsePlanDoc(raw: unknown): { ok: true; doc: PlanDoc } | { ok: f
         sections: sections as Record<string, string>,
         moves: moves as Record<string, PlanTerm>,
         splits: splits as Record<string, number[]>,
+        history: history as Enrollment[],
       },
       updatedAt: isStr(raw.updatedAt, 40) ? raw.updatedAt : new Date().toISOString(),
     },

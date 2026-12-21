@@ -65,6 +65,7 @@ function GradesPage({ doc, curriculum, student }: PlanContext) {
       else delete next[code];
       return { ...p, [term]: next };
     });
+  const termCredits = courses.reduce((sum, c) => sum + c.credits, 0);
   const earlier = result.unfilled.filter((u) => u.term !== term);
   const filled = courses.filter((c) => gradeFor(predictions, term, c));
   // ที่จะบันทึก = เกรดที่ใส่ต่างจากของเดิม (วิชาที่มีเกรดจริงแล้วเลือกเกรดเดิมไว้ ไม่ใช่การเปลี่ยน)
@@ -106,7 +107,13 @@ function GradesPage({ doc, curriculum, student }: PlanContext) {
         <Result
           label={`GPA เทอม ${term}`}
           value={fmt(result.term?.gpa)}
-          note={result.term ? `นับเกรด ${result.term.credits} หน่วยกิต` : "ยังไม่ได้ใส่เกรดที่นับ GPA"}
+          // บอกทั้งสองตัวเลข: ผู้ใช้เห็นหน่วยกิตน้อยกว่าที่ลงแล้วเข้าใจว่าเว็บดึงหน่วยกิตมาผิด
+          note={
+            <>
+              {result.term ? `คิดจาก ${result.term.credits} ใน ${termCredits} หน่วยกิตที่ลง` : "ยังไม่มีเกรดที่นำมาคิด GPA"}
+              <span className="block">ไม่นำวิชาที่ได้ S/U/W มาคิด</span>
+            </>
+          }
           accent
           // จอเล็ก: GPA เทอมเต็มแถว อีกสองใบอยู่คู่กัน ไม่งั้นผลสามใบกินทั้งจอก่อนถึงรายการวิชา
           className="col-span-2 sm:col-span-1"

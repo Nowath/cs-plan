@@ -165,7 +165,7 @@ export function PlanSettingsButton({ doc }: { doc: PlanDoc }) {
 function PlanSettings({ doc, onDone, onReset }: { doc: PlanDoc; onDone: () => void; onReset: () => void }) {
   const [choice, setChoice] = useState({ curriculumId: doc.base.curriculumId, entryYear: doc.base.entryYear });
   const changedYear = choice.entryYear !== doc.base.entryYear;
-  const hasHistory = doc.base.enrollments.length > 0 || Object.keys(doc.edits.status).length > 0;
+  const hasHistory = doc.base.enrollments.length > 0 || Object.keys(doc.edits.status).length > 0 || !!doc.edits.history?.length;
   // ค่าเริ่มต้นเลื่อนตาม: เหตุที่คนมาแก้ปีที่เข้าส่วนใหญ่คือเลือกผิดตอนเริ่ม แล้วกรอกผ่านผังไปแล้ว (กล่องควรอยู่ที่เดิม)
   const [moveRecords, setMoveRecords] = useState(true);
 

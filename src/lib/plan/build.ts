@@ -44,7 +44,12 @@ function primaryRecord(enrollments: Enrollment[], slotId: string): Enrollment | 
  */
 export function applyEdits(student: Student, edits: StudentEdits, curriculum: Curriculum): Student {
   const slots = new Map(curriculum.slots.map((s) => [s.id, s]));
-  let enrollments = [...student.enrollments];
+  // ประวัติตก/ถอนจากหน้าเว็บทับ record ของ base ในช่อง+เทอมเดียวกัน (แก้เกรดของเทอมนั้นไปแล้ว) ไม่งั้นนับ GPA ซ้ำ
+  const history = edits.history ?? [];
+  let enrollments = [
+    ...student.enrollments.filter((e) => !e.fillsSlot || !history.some((h) => h.fillsSlot === e.fillsSlot && h.term === e.term)),
+    ...history,
+  ];
 
   // 0) ย้ายช่องก่อนเติมวิชา: วิชาที่เติมทีหลังจะได้เทอมตามตำแหน่งใหม่ (effectiveTerm)
   const moves = Object.entries(edits.moves ?? {}).filter(([id]) => slots.has(id));
@@ -163,7 +168,8 @@ export function gpaOf(enrollments: Pick<Enrollment, "grade" | "credits">[]): { g
   const credits = graded.reduce((s, e) => s + e.credits, 0);
   if (!credits) return null;
   const points = graded.reduce((s, e) => s + GRADE_POINT[e.grade!]! * e.credits, 0);
-  return { gpa: Math.round((points / credits) * 100) / 100, credits };
+  // คูณ 100 ก่อนหาร: แต้มเป็นทวีคูณของ 0.5 จึงคูณได้ตรงเป๊ะ ถ้าหารก่อน 48.5/20 = 2.425 จะเพี้ยนเป็น 242.49… แล้วปัดลง
+  return { gpa: Math.round((points * 100) / credits) / 100, credits };
 }
 
 /** GPA รายเทอม + GPAX สะสมถึงเทอมนั้น เรียงตามเวลา (AcademicTerm เรียงแบบสตริงได้: 2568/1 < 2568/2 < 2568/S) */
